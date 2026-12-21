@@ -16,6 +16,8 @@ import type {
 } from 'n8n-workflow';
 import { NodeConnectionTypes } from 'n8n-workflow';
 
+import { isAsyncCallbackUrl } from './helpers/asyncPolling';
+
 type HttpHeaderAuthCredentials = {
 	headerName: string;
 	headerValue: string;
@@ -23,34 +25,47 @@ type HttpHeaderAuthCredentials = {
 
 const HTTP_HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
-function authenticationProperty(
+function authenticationProperties(
 	version: 1 | 1.1,
 	defaultValue: 'headerAuth' | 'none',
-): INodeProperties {
-	return {
+): INodeProperties[] {
+	const common = {
 		displayName: 'Authentication',
 		name: 'authentication',
-		type: 'options',
-		noDataExpression: true,
-		options: [
-			{
-				name: 'Header Auth',
-				value: 'headerAuth',
-			},
-			{
-				name: 'None',
-				value: 'none',
-			},
-		],
 		default: defaultValue,
-		description:
-			'Header Auth is recommended. Enter the same Name: Value pair in TRMNL Polling Headers.',
-		displayOptions: {
-			show: {
-				'@version': [version],
+		noDataExpression: true,
+	};
+	return [
+		// n8n drops parameters excluded by displayOptions. Keep the saved Polling choice
+		// while Async Polling enforces Header Auth independently.
+		{
+			...common,
+			type: 'hidden',
+			displayOptions: { show: { '@version': [version], strategy: ['asyncPolling'] } },
+		},
+		{
+			...common,
+			type: 'options',
+			options: [
+				{
+					name: 'Header Auth',
+					value: 'headerAuth',
+				},
+				{
+					name: 'None',
+					value: 'none',
+				},
+			],
+			description:
+				'Header Auth is recommended. Enter the same Name: Value pair in TRMNL Polling Headers.',
+			displayOptions: {
+				show: {
+					'@version': [version],
+				},
+				hide: { strategy: ['asyncPolling'] },
 			},
 		},
-	};
+	];
 }
 
 export class TrmnlTrigger implements INodeType {
@@ -60,7 +75,7 @@ export class TrmnlTrigger implements INodeType {
 		icon: { light: 'file:trmnl.svg', dark: 'file:trmnl.dark.svg' },
 		group: ['trigger'],
 		version: [1, 1.1],
-		subtitle: 'Polling',
+		subtitle: '={{ $parameter["strategy"] === "asyncPolling" ? "Async Polling" : "Polling" }}',
 		description: 'Starts the workflow when TRMNL requests Private Plugin data',
 		eventTriggerDescription: 'Waiting for TRMNL to request Private Plugin data',
 		activationMessage: 'TRMNL can now call the production polling URL.',
@@ -75,9 +90,7 @@ export class TrmnlTrigger implements INodeType {
 				required: true,
 				testedBy: 'testPollingHeaderAuthCredential',
 				displayOptions: {
-					show: {
-						authentication: ['headerAuth'],
-					},
+					hide: { anonymousPolling: [true] },
 				},
 			},
 		],
@@ -85,12 +98,34 @@ export class TrmnlTrigger implements INodeType {
 			{
 				name: 'default',
 				httpMethod: '={{$parameter["httpMethod"]}}',
-				responseMode: 'lastNode',
-				responseData: 'firstEntryJson',
+				responseMode:
+					'={{ $parameter["strategy"] === "asyncPolling" ? "onReceived" : "lastNode" }}',
+				responseCode: '={{ $parameter["strategy"] === "asyncPolling" ? 202 : 200 }}',
+				responseData:
+					'={{ $parameter["strategy"] === "asyncPolling" ? "noData" : "firstEntryJson" }}',
 				path: 'poll',
 			},
 		],
 		properties: [
+			{
+				displayName: 'Strategy',
+				name: 'strategy',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{ name: 'Polling', value: 'polling' },
+					{ name: 'Async Polling', value: 'asyncPolling' },
+				],
+				default: 'polling',
+			},
+			{
+				displayName:
+					'Async Polling requires Header Auth. Set the same header in TRMNL. Append ?callback={{ callback_url | url_encode }} to the production Polling URL in TRMNL. Use a real refresh. This trigger answers 202 immediately. Finish with Async Polling → Send Callback.',
+				name: 'asyncPollingSetupNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: { show: { strategy: ['asyncPolling'] } },
+			},
 			{
 				displayName: 'HTTP Method',
 				name: 'httpMethod',
@@ -109,12 +144,21 @@ export class TrmnlTrigger implements INodeType {
 				default: 'GET',
 				description: 'Must match the Polling Verb configured in the TRMNL Private Plugin',
 			},
-			authenticationProperty(1, 'none'),
-			authenticationProperty(1.1, 'headerAuth'),
+			...authenticationProperties(1, 'none'),
+			...authenticationProperties(1.1, 'headerAuth'),
+			// Credential hide rules match any condition. Only this combination needs no header.
+			{
+				displayName: 'Anonymous Polling',
+				name: 'anonymousPolling',
+				type: 'hidden',
+				default: true,
+				displayOptions: { show: { strategy: ['polling'], authentication: ['none'] } },
+			},
 			{
 				displayName:
 					"Use this node's production URL in TRMNL. The workflow must be active and publicly reachable over HTTPS; TRMNL receives the final node's first root JSON object.",
 				name: 'pollingSetupNotice',
+				displayOptions: { show: { strategy: ['polling'] } },
 				type: 'notice',
 				default: '',
 			},
@@ -163,7 +207,8 @@ export class TrmnlTrigger implements INodeType {
 	};
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
-		if (!(await authenticateRequest.call(this))) {
+		const asyncPolling = this.getNodeParameter('strategy', 'polling') === 'asyncPolling';
+		if (!(await authenticateRequest.call(this, asyncPolling))) {
 			const response = this.getResponseObject();
 
 			response.status(401).setHeader('WWW-Authenticate', 'Header realm="TRMNL Trigger"');
@@ -173,15 +218,27 @@ export class TrmnlTrigger implements INodeType {
 		}
 
 		const request = this.getRequestObject();
+		const query = this.getQueryData() as IDataObject;
 		const item: INodeExecutionData = {
 			json: {
-				event: 'polling',
+				event: asyncPolling ? 'asyncPolling' : 'polling',
 				requestMethod: request.method,
-				query: this.getQueryData() as IDataObject,
+				query,
 				params: this.getParamsData() as IDataObject,
 				body: this.getBodyData(),
 			},
 		};
+
+		if (asyncPolling) {
+			if (!isAsyncCallbackUrl(query.callback)) {
+				this.getResponseObject().status(400).end();
+				return { noWebhookResponse: true };
+			}
+
+			const { callback, ...otherQuery } = query;
+			item.json.callbackUrl = callback;
+			item.json.query = otherQuery;
+		}
 
 		return {
 			workflowData: [[item]],
@@ -189,9 +246,14 @@ export class TrmnlTrigger implements INodeType {
 	}
 }
 
-async function authenticateRequest(this: IWebhookFunctions): Promise<boolean> {
+async function authenticateRequest(
+	this: IWebhookFunctions,
+	requireHeader: boolean,
+): Promise<boolean> {
 	const defaultAuthentication = this.getNode().typeVersion >= 1.1 ? 'headerAuth' : 'none';
-	const authentication = this.getNodeParameter('authentication', defaultAuthentication) as string;
+	const authentication = requireHeader
+		? 'headerAuth'
+		: this.getNodeParameter('authentication', defaultAuthentication);
 
 	if (authentication === 'none') {
 		return true;

@@ -7,6 +7,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
+import { prepareAsyncCallbacks, type AsyncCallback } from './actions/asyncPolling';
 import { trmnlProperties } from './descriptions';
 import { routeTrmnlOperation } from './router';
 import { getTrmnlApiErrorContext } from './transport';
@@ -19,7 +20,7 @@ export class Trmnl implements INodeType {
 		group: ['output'],
 		version: [1, 1.1, 1.2],
 		subtitle:
-			'={{ ({ device: "Device", markup: "Markup", playlistItem: "Playlist Item", pluginSetting: "Plugin Setting", privatePlugin: "Private Plugin" })[$parameter["resource"]] || "TRMNL" }}',
+			'={{ ({ asyncPolling: "Async Polling", device: "Device", markup: "Markup", playlistItem: "Playlist Item", pluginSetting: "Plugin Setting", privatePlugin: "Private Plugin" })[$parameter["resource"]] || "TRMNL" }}',
 		description: 'Send workflow data to TRMNL and manage account resources',
 		defaults: {
 			name: 'TRMNL',
@@ -54,9 +55,40 @@ export class Trmnl implements INodeType {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
 
+		let callbacks: AsyncCallback[] | undefined;
+		if (items.length && this.getNodeParameter('resource', 0) === 'asyncPolling') {
+			try {
+				callbacks = prepareAsyncCallbacks.call(this, items.length);
+			} catch (error) {
+				const message =
+					error instanceof NodeOperationError
+						? error.message
+						: 'Could not validate the callback batch. Check the merge variables.';
+				if (!this.continueOnFail()) {
+					const itemIndex =
+						error instanceof NodeOperationError ? error.context.itemIndex : undefined;
+					throw new NodeOperationError(this.getNode(), message, {
+						itemIndex: typeof itemIndex === 'number' ? itemIndex : undefined,
+					});
+				}
+
+				// Batch validation failed before any write, including for otherwise valid items.
+				return [
+					items.map((_, item) => ({
+						json: { error: message, resource: 'asyncPolling', operation: 'sendCallback' },
+						pairedItem: { item },
+					})),
+				];
+			}
+		}
+
 		for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
 			try {
-				const responseData = await routeTrmnlOperation.call(this, itemIndex);
+				const responseData = await routeTrmnlOperation.call(
+					this,
+					itemIndex,
+					callbacks?.[itemIndex],
+				);
 
 				returnData.push(
 					...responseData.map((data) => ({

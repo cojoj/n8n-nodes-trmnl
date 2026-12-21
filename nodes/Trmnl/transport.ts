@@ -1,6 +1,7 @@
 import type {
 	ICredentialDataDecryptedObject,
 	ICredentialsDecrypted,
+	IDataObject,
 	IExecuteFunctions,
 	IHttpRequestOptions,
 	JsonObject,
@@ -17,7 +18,7 @@ const NETWORK_ERROR_CODES = new Set([
 	'ETIMEDOUT',
 ]);
 
-type CredentialBoundary = 'accountApi' | 'privatePlugin' | 'public';
+type CredentialBoundary = 'accountApi' | 'privatePlugin' | 'public' | 'asyncCallback';
 
 export type TrmnlApiRequestContext = {
 	credentialBoundary: CredentialBoundary;
@@ -147,6 +148,21 @@ function getApiErrorMessage(
 	statusCode: number | undefined,
 	retryAfter: string | undefined,
 ): string {
+	if (context.credentialBoundary === 'asyncCallback') {
+		switch (statusCode) {
+			case 410:
+				return 'TRMNL rejected the callback (HTTP 410). The version is stale or the request is no longer pending. Wait for the next refresh.';
+			case 403:
+				return 'TRMNL denied the callback (HTTP 403). Check Developer edition on the device that owns the plugin.';
+			case 422:
+				return 'TRMNL rejected the merge variables (HTTP 422). Check the object and its size (5 KB, or 10 KB for TRMNL+).';
+			case 429:
+				return 'TRMNL callback rate limit reached (HTTP 429). Wait for a later refresh.';
+			default:
+				return `TRMNL did not confirm the callback${statusCode ? ' (HTTP ' + statusCode + ')' : ''}. Do not retry this one-time URL.`;
+		}
+	}
+
 	if (statusCode === 401) {
 		if (context.credentialBoundary === 'accountApi') {
 			return `TRMNL Account API authentication failed while ${context.operationLabel}. Check the TRMNL Account API credential and developer access.`;
@@ -194,7 +210,10 @@ function createTrmnlApiError(
 	context: TrmnlApiRequestContext,
 ): NodeApiError {
 	const statusCode = getStatusCode(error);
-	const retryAfter = statusCode === 429 ? getRetryAfter(error) : undefined;
+	const retryAfter =
+		statusCode === 429 && context.credentialBoundary !== 'asyncCallback'
+			? getRetryAfter(error)
+			: undefined;
 	const networkErrorCode = statusCode === undefined ? getNetworkErrorCode(error) : undefined;
 	const message = getApiErrorMessage(context, statusCode, retryAfter);
 	const errorResponse: JsonObject = {
@@ -302,4 +321,38 @@ export async function trmnlPublicApiRequest(
 		...context,
 		credentialBoundary: 'public',
 	});
+}
+
+export async function sendAsyncCallbackRequest(
+	this: IExecuteFunctions,
+	url: string,
+	variables: IDataObject,
+	itemIndex: number,
+): Promise<void> {
+	const context: TrmnlApiRequestContext = {
+		credentialBoundary: 'asyncCallback',
+		itemIndex,
+		resource: 'asyncPolling',
+		operation: 'sendCallback',
+		operationLabel: 'sending the Async Polling callback',
+		target: 'Async Polling callback',
+		write: true,
+	};
+	let response;
+	try {
+		response = await this.helpers.httpRequest({
+			method: 'POST',
+			url,
+			headers: { 'Content-Type': 'application/json' },
+			body: { merge_variables: variables },
+			json: true,
+			disableFollowRedirect: true,
+			returnFullResponse: true,
+		});
+	} catch (error) {
+		throw createTrmnlApiError(this, error, context);
+	}
+	if (response?.statusCode !== 200 || response.body?.status !== 'ok') {
+		throw createTrmnlApiError(this, { statusCode: response?.statusCode }, context);
+	}
 }

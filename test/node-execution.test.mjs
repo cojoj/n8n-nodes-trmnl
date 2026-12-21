@@ -1096,3 +1096,223 @@ describe('TRMNL node execution', () => {
 		assert.equal(requests.length, 0);
 	});
 });
+
+describe('Async Polling → Send Callback', () => {
+	const url = 'https://trmnl.com/api/async_callbacks/test-123?v=007';
+	const parameters = {
+		resource: 'asyncPolling',
+		operation: 'sendCallback',
+		callbackUrl: url,
+		callbackVariables: '{"message":"test"}',
+	};
+
+	it('posts each version once without credentials or redirects and returns only the acknowledgment', async () => {
+		const { result, requests } = await executeWith({
+			parameters,
+			parametersByItem: [
+				parameters,
+				{ ...parameters, callbackUrl: url + '1', callbackVariables: { value: 42 } },
+			],
+			inputItems: [{ json: {} }, { json: {} }],
+			httpResponse: { statusCode: 200, body: { status: 'ok', extra: 'private' } },
+		});
+		assert.deepEqual(
+			requests,
+			[{ message: 'test' }, { value: 42 }].map((variables, i) => ({
+				authentication: undefined,
+				options: {
+					method: 'POST',
+					url: i ? url + '1' : url,
+					headers: { 'Content-Type': 'application/json' },
+					body: { merge_variables: variables },
+					json: true,
+					disableFollowRedirect: true,
+					returnFullResponse: true,
+				},
+			})),
+		);
+		assert.deepEqual(result, [
+			[0, 1].map((item) => ({ pairedItem: { item }, json: { status: 'ok' } })),
+		]);
+	});
+
+	it('rejects repeated URLs anywhere in a batch before the first POST', async () => {
+		for (const callbackUrl of [url, url.replace('007', '7')]) {
+			const { context, requests } = createExecuteContext({
+				parameters,
+				parametersByItem: [
+					{ ...parameters, callbackUrl: url + '9' },
+					parameters,
+					{ ...parameters, callbackUrl },
+				],
+				inputItems: [{ json: {} }, { json: {} }, { json: {} }],
+			});
+			await assert.rejects(new Trmnl().execute.call(context), (error) => {
+				assert.equal(error.name, 'NodeOperationError');
+				assert.equal(error.context.itemIndex, 2);
+				assert.match(error.message, /Aggregate/);
+				assert.doesNotMatch(error.message, /test-123|trmnl.com/);
+				return true;
+			});
+			assert.equal(requests.length, 0);
+		}
+	});
+
+	it('pairs safe errors for the entire rejected batch under Continue On Fail', async () => {
+		for (const second of [
+			parameters,
+			{ ...parameters, callbackUrl: url + '1', callbackVariables: {} },
+		]) {
+			const { requests, result } = await executeWith({
+				parameters,
+				parametersByItem: [parameters, second],
+				inputItems: [{ json: {} }, { json: {} }],
+				continueOnFail: true,
+			});
+			assert.equal(requests.length, 0);
+			assert.deepEqual(
+				result[0].map((item) => item.pairedItem.item),
+				[0, 1],
+			);
+			assert.ok(
+				result[0].every((item) => item.json.error && item.json.operation === 'sendCallback'),
+			);
+			assert.doesNotMatch(JSON.stringify(result), /test-123|trmnl.com/);
+		}
+	});
+
+	it('evaluates each callback expression once and redacts expression errors', async () => {
+		for (const fail of [false, true]) {
+			const { context, requests } = createExecuteContext({
+				parameters,
+				continueOnFail: true,
+				httpResponse: { statusCode: 200, body: { status: 'ok' } },
+			});
+			const original = context.getNodeParameter;
+			const calls = [];
+			context.getNodeParameter = (key, ...args) => {
+				if (key === 'callbackUrl' || key === 'callbackVariables') calls.push(key);
+				if (fail && key === 'callbackVariables') throw new Error(url);
+				return original(key, ...args);
+			};
+			const result = await new Trmnl().execute.call(context);
+			assert.deepEqual(calls, ['callbackUrl', 'callbackVariables']);
+			assert.equal(requests.length, fail ? 0 : 1);
+			if (fail) assert.match(result[0][0].json.error, /expressions/);
+			assert.doesNotMatch(JSON.stringify(result), /test-123|trmnl.com/);
+		}
+	});
+
+	it('never posts empty merge variables from defaults, saved JSON or expressions', async () => {
+		const fields = new Trmnl().description.properties;
+		const field = fields.find((property) => property.name === 'callbackVariables');
+		assert.equal(field.default, '');
+		assert.equal(field.required, true);
+		for (const callbackVariables of [field.default, undefined, '{}', {}]) {
+			const { context, requests } = createExecuteContext({
+				parameters: { ...parameters, callbackVariables },
+			});
+			await assert.rejects(new Trmnl().execute.call(context), /Merge Variables/);
+			assert.equal(requests.length, 0);
+		}
+	});
+
+	it('rejects the entire batch if a later expression cannot produce a non-empty JSON object', async () => {
+		for (const callbackVariables of [
+			{ message: undefined },
+			new Date(0),
+			{ toJSON: () => [] },
+			{
+				toJSON: () => {
+					throw new Error(url);
+				},
+			},
+		]) {
+			const { context, requests } = createExecuteContext({
+				parameters,
+				parametersByItem: [
+					parameters,
+					{ ...parameters, callbackUrl: url + '1', callbackVariables },
+				],
+				inputItems: [{ json: {} }, { json: {} }],
+			});
+			await assert.rejects(new Trmnl().execute.call(context), (error) => {
+				assert.equal(error.name, 'NodeOperationError');
+				assert.equal(error.context.itemIndex, 1);
+				assert.match(error.message, /Merge Variables/);
+				assert.doesNotMatch(error.message, /test-123|trmnl.com/);
+				return true;
+			});
+			assert.equal(requests.length, 0);
+		}
+	});
+
+	it('sends the validated JSON snapshot once and keeps zero and false', async () => {
+		let calls = 0;
+		const callbackVariables = {
+			toJSON() {
+				calls++;
+				return { count: 0, visible: false, missing: undefined };
+			},
+		};
+		const { requests } = await executeWith({
+			parameters: { ...parameters, callbackVariables },
+			httpResponse: { statusCode: 200, body: { status: 'ok' } },
+		});
+		assert.deepEqual(requests[0].options.body, { merge_variables: { count: 0, visible: false } });
+		assert.equal(calls, 1);
+	});
+
+	it('refuses other destinations, ambiguous URLs, and invalid or oversized variables before HTTP', async () => {
+		for (const change of [
+			...[
+				undefined,
+				'test',
+				url.replace('https', 'http'),
+				url.replace('trmnl.com', 'trmnl.com.example.org'),
+				url.replace('trmnl.com', 'user@trmnl.com'),
+				url.replace('trmnl.com', 'trmnl.com:443'),
+				url.replace('test-123', '../other'),
+				url.replace('test-123', '%2e%2e'),
+				url.replace('async_callbacks', 'custom_plugins'),
+				url.split('?')[0],
+				url + '#',
+				url + '&v=2',
+				url + '&extra=x',
+				url + '\n',
+				url.replace('007', '-1'),
+			].map((callbackUrl) => ({ callbackUrl })),
+			{ callbackVariables: '[]' },
+			{ callbackVariables: 'not JSON' },
+			{ callbackVariables: { message: '😀'.repeat(2600) } },
+		]) {
+			const { result, requests } = await executeWith({
+				parameters: { ...parameters, ...change },
+				continueOnFail: true,
+			});
+			assert.equal(requests.length, 0);
+			assert.ok(result[0][0].json.error);
+			assert.doesNotMatch(JSON.stringify(result), /test-123|trmnl.com|😀/);
+		}
+	});
+
+	it('sanitizes failed callbacks and never retries or reports an unexpected response as success', async () => {
+		for (const statusCode of [401, 403, 404, 410, 422, 429, 500, undefined, 200, 302]) {
+			const { result, requests } = await executeWith({
+				parameters,
+				continueOnFail: true,
+				httpError: [200, 302].includes(statusCode)
+					? undefined
+					: { statusCode, message: url, headers: { 'retry-after': url } },
+				httpResponse: { statusCode, body: { error: url } },
+			});
+			assert.equal(requests.length, 1);
+			const item = result[0][0].json;
+			assert.equal(item.operation, 'sendCallback');
+			assert.equal(item.resource, 'asyncPolling');
+			assert.equal(item.statusCode, statusCode);
+			assert.doesNotMatch(JSON.stringify(item), /test-123|trmnl.com|retryAfter/);
+			if (statusCode === 410) assert.match(item.error, /next refresh/);
+		}
+	});
+});
