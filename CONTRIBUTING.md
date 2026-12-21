@@ -53,7 +53,6 @@ Examine the toolchain with:
 ```bash
 pnpm outdated
 pnpm audit
-pnpm run audit:high
 ```
 
 Keep each dependency change small. Examine the manifest and lockfile changes.
@@ -65,34 +64,22 @@ lockfile with the latest n8n runtime and tooling. It runs on pull requests, push
 to `main`, and each day. It installs each dependency set with
 `--frozen-lockfile --ignore-scripts` before the audit. A lockfile-only check does
 not detect all missing dependency entries. Do not edit lockfile entries by hand.
-CI, Dependency Security, and Publish use `pnpm run audit:high`. Registry errors
-and unexpected reports fail the check. High and critical findings fail the
-check except for the verified Zod backport and the existing development glob
-exception below. The daily compatibility workflow also tests the latest n8n
-runtime and tooling.
+High and critical findings fail the audit, except for the single documented
+exception below. Registry errors also fail the audit; they do not count as a
+successful security check.
+The daily compatibility workflow reports build, test, and lint results. CI also
+keeps its existing audit step so its security gate stays in place.
 
 Run `pnpm audit` without a severity filter to examine all findings. Do not force
 a transitive dependency across major versions only to clear an advisory.
 
 ### Open upstream advisories
 
-The pinned and latest n8n toolchains require Zod 3.25.76. The
+The pinned and latest n8n toolchains require Zod 3.25.76. The high-severity
 [collection validation advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
 lists 4.6.6 as the first patched release. No patched 3.x release was available
-on 2026-12-21. The pnpm patch adapts the
-[upstream fix](https://github.com/colinhacks/zod/pull/6652) for the v3 and
-bundled v4 APIs. It rejects oversized collections before it validates elements
-when a schema has a leading upper bound. It does not impose a limit on
-unbounded schemas. The patch applies to this workspace. The published node
-uses the n8n host's dependencies and does not change them.
-
-`pnpm audit --audit-level high` still reports the registry version. Keep this
-finding visible. The repository check accepts only this advisory for Zod
-3.25.76 with the reviewed range. It runs `test/zod-backport.test.mjs` against
-each copy in the lockfile. The tests must pass for CommonJS and ES modules.
-If n8n drops this version or a compatible fix becomes available, remove the
-patch, its tests and the special audit handling. Restore the direct audit
-command in all three workflows and check both dependency sets.
+on 2026-12-21. Keep the high-severity audit active. Recheck when n8n updates
+its dependency or a compatible fix becomes available.
 
 As of 2026-10-19, the development toolchain includes `stream-json@1.9.1` through
 `@n8n/node-cli` and `@n8n/backend-common`. This version has three moderate findings:

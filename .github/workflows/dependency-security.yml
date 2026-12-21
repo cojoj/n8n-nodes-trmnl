@@ -53,4 +53,4 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Audit high-severity dependencies
-        run: pnpm run audit:high
+        run: pnpm audit --audit-level high

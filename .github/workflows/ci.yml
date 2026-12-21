@@ -61,7 +61,7 @@ jobs:
 
       - name: Audit high-severity dependencies
         if: matrix.quality
-        run: pnpm run audit:high
+        run: pnpm audit --audit-level high
 
       - name: Check n8n Cloud support
         if: matrix.quality

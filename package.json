@@ -30,7 +30,6 @@
 		"access": "public"
 	},
 	"scripts": {
-		"audit:high": "node scripts/audit-high.mjs",
 		"build": "n8n-node build",
 		"dev": "n8n-node dev",
 		"lint": "n8n-node lint",

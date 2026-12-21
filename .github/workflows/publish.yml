@@ -92,7 +92,7 @@ jobs:
         run: pnpm format:check
 
       - name: Audit high-severity dependencies
-        run: pnpm run audit:high
+        run: pnpm audit --audit-level high
 
       - name: Report n8n Cloud support
         run: pnpm exec n8n-node cloud-support
