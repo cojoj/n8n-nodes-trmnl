@@ -1,0 +1,135 @@
+diff --git a/src/v3/types.ts b/src/v3/types.ts
+index b10e84f..eb78eec 100644
+--- a/src/v3/types.ts
++++ b/src/v3/types.ts
+@@ -2265,2 +2265,3 @@ export class ZodArray<T extends ZodTypeAny, Cardinality extends ArrayCardinality
+         });
++        if (tooBig) return INVALID;
+         status.dirty();
+@@ -2293,3 +2294,3 @@ export class ZodArray<T extends ZodTypeAny, Cardinality extends ArrayCardinality
+         });
+-        status.dirty();
++        return INVALID;
+       }
+@@ -3725,3 +3726,3 @@ export class ZodSet<Value extends ZodTypeAny = ZodTypeAny> extends ZodType<
+         });
+-        status.dirty();
++        return INVALID;
+       }
+diff --git a/src/v4/core/schemas.ts b/src/v4/core/schemas.ts
+index ce16838..da62699 100644
+--- a/src/v4/core/schemas.ts
++++ b/src/v4/core/schemas.ts
+@@ -244,2 +244,22 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
+     inst._zod.run = (payload, ctx) => {
++      // Check leading collection bounds before parsing any element (Zod #6652).
++      const input = payload.value;
++      const count = def.type === "array" && Array.isArray(input) ? input.length
++        : def.type === "map" && input instanceof Map ? input.size
++        : def.type === "set" && input instanceof Set ? input.size : undefined;
++      if (count !== undefined) {
++        for (const ch of checks) {
++          const d = ch._zod.def as checks.$ZodCheckDef & { maximum?: number; length?: number; size?: number };
++          if (!/^(min_length|max_length|length_equals|min_size|max_size|size_equals)$/.test(d.check)) break;
++          const limit = d.maximum ?? d.length ?? d.size;
++          if (limit !== undefined && count > limit && d.when?.(payload)) {
++            const start = payload.issues.length;
++            ch._zod.check(payload as ParsePayload<never>);
++            if (payload.issues.length > start) {
++              (payload.issues[start] as { continue?: boolean }).continue = false;
++              return payload;
++            }
++          }
++        }
++      }
+       const result = inst._zod.parse(payload, ctx);
+diff --git a/v3/types.cjs b/v3/types.cjs
+index 11ed4df..2b6de7f 100644
+--- a/v3/types.cjs
++++ b/v3/types.cjs
+@@ -1792,2 +1792,3 @@ class ZodArray extends ZodType {
+                 });
++                if (tooBig) return parseUtil_js_1.INVALID;
+                 status.dirty();
+@@ -1818,3 +1819,3 @@ class ZodArray extends ZodType {
+                 });
+-                status.dirty();
++                return parseUtil_js_1.INVALID;
+             }
+@@ -2845,3 +2846,3 @@ class ZodSet extends ZodType {
+                 });
+-                status.dirty();
++                return parseUtil_js_1.INVALID;
+             }
+diff --git a/v3/types.js b/v3/types.js
+index 40b11c0..f3ab9be 100644
+--- a/v3/types.js
++++ b/v3/types.js
+@@ -1771,2 +1771,3 @@ export class ZodArray extends ZodType {
+                 });
++                if (tooBig) return INVALID;
+                 status.dirty();
+@@ -1797,3 +1798,3 @@ export class ZodArray extends ZodType {
+                 });
+-                status.dirty();
++                return INVALID;
+             }
+@@ -2816,3 +2817,3 @@ export class ZodSet extends ZodType {
+                 });
+-                status.dirty();
++                return INVALID;
+             }
+diff --git a/v4/core/schemas.cjs b/v4/core/schemas.cjs
+index 7c77d2b..d11d7d6 100644
+--- a/v4/core/schemas.cjs
++++ b/v4/core/schemas.cjs
+@@ -106,2 +106,22 @@ exports.$ZodType = core.$constructor("$ZodType", (inst, def) => {
+         inst._zod.run = (payload, ctx) => {
++            // Check leading collection bounds before parsing any element (Zod #6652).
++            const input = payload.value;
++            const count = def.type === "array" && Array.isArray(input) ? input.length
++                : def.type === "map" && input instanceof Map ? input.size
++                : def.type === "set" && input instanceof Set ? input.size : undefined;
++            if (count !== undefined) {
++                for (const ch of checks) {
++                    const d = ch._zod.def;
++                    if (!/^(min_length|max_length|length_equals|min_size|max_size|size_equals)$/.test(d.check)) break;
++                    const limit = d.maximum ?? d.length ?? d.size;
++                    if (limit !== undefined && count > limit && d.when?.(payload)) {
++                        const start = payload.issues.length;
++                        ch._zod.check(payload);
++                        if (payload.issues.length > start) {
++                            payload.issues[start].continue = false;
++                            return payload;
++                        }
++                    }
++                }
++            }
+             const result = inst._zod.parse(payload, ctx);
+diff --git a/v4/core/schemas.js b/v4/core/schemas.js
+index 692ce1f..a860d51 100644
+--- a/v4/core/schemas.js
++++ b/v4/core/schemas.js
+@@ -76,2 +76,22 @@ export const $ZodType = /*@__PURE__*/ core.$constructor("$ZodType", (inst, def)
+         inst._zod.run = (payload, ctx) => {
++            // Check leading collection bounds before parsing any element (Zod #6652).
++            const input = payload.value;
++            const count = def.type === "array" && Array.isArray(input) ? input.length
++                : def.type === "map" && input instanceof Map ? input.size
++                : def.type === "set" && input instanceof Set ? input.size : undefined;
++            if (count !== undefined) {
++                for (const ch of checks) {
++                    const d = ch._zod.def;
++                    if (!/^(min_length|max_length|length_equals|min_size|max_size|size_equals)$/.test(d.check)) break;
++                    const limit = d.maximum ?? d.length ?? d.size;
++                    if (limit !== undefined && count > limit && d.when?.(payload)) {
++                        const start = payload.issues.length;
++                        ch._zod.check(payload);
++                        if (payload.issues.length > start) {
++                            payload.issues[start].continue = false;
++                            return payload;
++                        }
++                    }
++                }
++            }
+             const result = inst._zod.parse(payload, ctx);
