@@ -137,7 +137,7 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 	}
 
 	if (context.resource === 'privatePlugin') {
-		return 'TRMNL rejected the Private Plugin content payload. Check the merge variables and selected merge strategy.';
+		return 'TRMNL rejected the Private Plugin content payload. Check the merge variables, merge strategy, and size of the stored data after merging.';
 	}
 
 	return `TRMNL could not process the request while ${context.operationLabel}.`;
@@ -172,7 +172,20 @@ function getApiErrorMessage(
 			return `TRMNL Private Plugin access failed while ${context.operationLabel}. Check the saved Webhook URL or Plugin Setting UUID in the TRMNL Private Plugin API credential.`;
 		}
 
-		return `TRMNL rejected the unauthenticated request while ${context.operationLabel}.`;
+		return 'TRMNL requires authentication to render markup. Set Authentication to Account API and select a TRMNL Account API credential.';
+	}
+
+	if (statusCode === 403 && context.credentialBoundary === 'accountApi') {
+		const capability = !context.write
+			? 'read'
+			: context.resource === 'device'
+				? 'devices'
+				: 'content';
+		return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Check that the Account API key has ${capability} access and permits the selected resource.`;
+	}
+
+	if (statusCode === 403 && context.credentialBoundary === 'privatePlugin') {
+		return 'TRMNL denied Private Plugin access (HTTP 403). Check Developer edition and the Webhook strategy for this plugin.';
 	}
 
 	if (statusCode === 404) {
@@ -271,14 +284,46 @@ export async function trmnlAccountApiRequest(
 	options: IHttpRequestOptions,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): Promise<unknown> {
+	// The HTTP helper uses item zero unless it receives the resolved credential.
+	let data: ICredentialDataDecryptedObject;
+	try {
+		data = await this.getCredentials<ICredentialDataDecryptedObject>(
+			'trmnlAccountApi',
+			context.itemIndex,
+		);
+	} catch {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Could not resolve the TRMNL Account API credential for this item.',
+			{ itemIndex: context.itemIndex },
+		);
+	}
+	if (typeof data?.apiKey !== 'string' || !data.apiKey.trim()) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'The TRMNL Account API key is missing for this item.',
+			{ itemIndex: context.itemIndex },
+		);
+	}
+	const credentialsDecrypted: ICredentialsDecrypted = {
+		id: 'resolved-per-item',
+		name: 'Resolved TRMNL Account credential',
+		type: 'trmnlAccountApi',
+		data,
+	};
 	return await requestWithErrorHandling(
 		this,
 		async () =>
-			await this.helpers.httpRequestWithAuthentication.call(this, 'trmnlAccountApi', {
-				...options,
-				url: `${TRMNL_ACCOUNT_API_BASE_URL}${options.url}`,
-				json: options.json ?? true,
-			} as IHttpRequestOptions),
+			await this.helpers.httpRequestWithAuthentication.call(
+				this,
+				'trmnlAccountApi',
+				{
+					...options,
+					url: `${TRMNL_ACCOUNT_API_BASE_URL}${options.url}`,
+					json: options.json ?? true,
+				} as IHttpRequestOptions,
+				{ credentialsDecrypted },
+			),
 		{ ...context, credentialBoundary: 'accountApi' },
 	);
 }
@@ -317,10 +362,18 @@ export async function trmnlPublicApiRequest(
 	options: IHttpRequestOptions,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): Promise<unknown> {
-	return await requestWithErrorHandling(this, async () => await this.helpers.httpRequest(options), {
-		...context,
-		credentialBoundary: 'public',
-	});
+	return await requestWithErrorHandling(
+		this,
+		async () =>
+			await this.helpers.httpRequest({
+				...options,
+				url: `${TRMNL_ACCOUNT_API_BASE_URL}${options.url}`,
+			}),
+		{
+			...context,
+			credentialBoundary: 'public',
+		},
+	);
 }
 
 export async function sendAsyncCallbackRequest(

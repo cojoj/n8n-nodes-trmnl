@@ -1,0 +1,13 @@
+{
+	"typeVersion": 1,
+	"parameters": {
+		"resource": "privatePlugin",
+		"operation": "setContent",
+		"mergeVariables": "{\"temperatures\":[21,22]}",
+		"options": {
+			"mergeStrategy": "stream",
+			"streamLimit": 3,
+			"payloadLimitBytes": 4096
+		}
+	}
+}

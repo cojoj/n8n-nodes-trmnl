@@ -51,6 +51,7 @@ function setVisibilityParameters() {
 }
 
 function createErrorContext({
+	typeVersion = 1,
 	parameters,
 	httpError,
 	httpResponse = { accepted: true },
@@ -63,7 +64,7 @@ function createErrorContext({
 		id: 'trmnl-error-test-node',
 		name: 'TRMNL',
 		type: 'n8n-nodes-trmnl.trmnl',
-		typeVersion: 1,
+		typeVersion,
 		position: [0, 0],
 		parameters,
 	};
@@ -130,6 +131,53 @@ describe('TRMNL API error handling', () => {
 		assert.equal(privatePlugin.error.httpCode, '401');
 		assert.match(privatePlugin.error.message, /Private Plugin access failed/);
 		assert.match(privatePlugin.error.message, /Webhook URL or Plugin Setting UUID/);
+	});
+
+	it('explains how to enable authentication when a legacy Render request returns 401', async () => {
+		const { error } = await captureApiError({
+			...loadFixture('markup-legacy.json'),
+			httpError: loadFixture('errors/401.json'),
+		});
+		assert.match(error.message, /Set Authentication to Account API/);
+	});
+
+	it('does not retry or fall back to anonymous Render after an Account API error', async () => {
+		for (const [statusCode, message] of [
+			[401, /Account API authentication failed/],
+			[403, /read access/],
+		]) {
+			const { error, requests } = await captureApiError({
+				...loadFixture('markup-legacy.json'),
+				typeVersion: 1.3,
+				httpError: { statusCode, message: 'sensitive upstream message' },
+			});
+			assert.equal(error.httpCode, String(statusCode));
+			assert.match(error.message, message);
+			assert.doesNotMatch(error.message, /sensitive upstream message/);
+			assert.deepEqual(
+				requests.map((request) => request.authentication),
+				['trmnlAccountApi'],
+			);
+		}
+	});
+
+	it('reports the required capability on 403 without leaking the server response or retrying', async () => {
+		for (const [parameters, guidance] of [
+			[{ resource: 'device', operation: 'list' }, /read access/],
+			[updateSleepModeParameters(), /devices access/],
+			[setVisibilityParameters(), /content access/],
+			[updateDataParameters(), /content access/],
+			[setContentParameters(), /Developer edition.*Webhook/],
+		]) {
+			const { error, requests } = await captureApiError({
+				parameters,
+				httpError: { response: { status: 403, data: { error: 'sensitive target' } } },
+			});
+			assert.equal(error.httpCode, '403');
+			assert.match(error.message, guidance);
+			assert.doesNotMatch(JSON.stringify(error), /sensitive target/);
+			assert.equal(requests.length, 1);
+		}
 	});
 
 	it('identifies safe target context and preserves 404 status', async () => {

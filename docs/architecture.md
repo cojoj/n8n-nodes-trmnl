@@ -17,14 +17,54 @@ The package uses different credentials:
 
 - **TRMNL Private Plugin API** identifies one documented Private Plugin Webhook
   endpoint by full URL or Plugin Setting UUID.
-- **TRMNL Account API** stores the `user_` Bearer key used for Device, Playlist
-  Item, and Plugin Setting operations.
+- **TRMNL Account API** stores the bearer key for Markup Render, Device,
+  Playlist Item, and Plugin Setting operations. Node v1.3 requires the key for
+  Render. Earlier versions use it only if the user selects Account API.
 - **TRMNL Polling Header Auth API** authenticates inbound requests to the TRMNL
   Trigger.
 
 Do not use a credential for a different trust boundary. Private Plugin endpoints
 accept only documented TRMNL URLs and UUID shorthand. Do not put secrets in
 logs, fixtures, screenshots, or errors.
+
+Resolve Account API and Private Plugin credentials once for each item. Pass
+the result to the HTTP helper. Without it, the helper evaluates credential
+expressions against the first item in the batch.
+
+The Account API credential test sends one `GET /api/devices` request with
+redirects disabled. It accepts a device list or an HTTP 403 with a recognized
+message for missing `read` access. The entire error string must match.
+A generic or ambiguous HTTP 403 fails. The test never attempts a
+write. n8n's credential test context exposes only the `request` helper.
+The execution paths use the modern HTTP helpers.
+
+Action node v1.3 uses the Account API for Markup Render. Earlier nodes keep
+their authentication selection. They must opt in to Account API authentication
+to render on the current service. Never retry a rejected render anonymously.
+
+For Set Content, v1.3 measures the incoming merge variables. Only TRMNL
+can check the final size after Deep Merge or Stream. Older nodes retain their
+full-request size checks. The plan selector stores `regular` or `plus`.
+Numeric selections from older nodes identify the plan by the old byte limit.
+A saved custom byte limit still measures the full request.
+
+n8n can omit a default variable mode when it saves a workflow. It also
+removes inactive parameters before execution. In v1.3, Automatic keeps the
+saved JSON during loading. If the workflow has no saved JSON, Set Content
+uses fields. For Render, v1 and v1.1 default JSON and v1.2 Input Data can
+produce identical saved parameters. In this case, v1.3 stops before HTTP
+and requires a source selection. Only an explicit Input Data selection
+sends the full item on v1.3. Invalid JSON must stop the request.
+
+Keep the legacy collection fields in the description. n8n drops undeclared
+fields and inserts top-level defaults during workflow loading. A nested
+merge strategy or stream limit takes precedence only over those fixed
+defaults (Replace and 10). Compare the raw main controls with the defaults
+before expression evaluation. A main control expression takes precedence
+for every item, including items where the result equals the default.
+Read only the selected option by its parameter path. Reading all of
+`options` evaluates unused expressions, including references to deleted
+nodes.
 
 ## Async Polling
 

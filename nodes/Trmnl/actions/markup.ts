@@ -1,8 +1,8 @@
 import type { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { assignmentsToJsonObject, parseJsonObject } from '../helpers/payload';
-import { trmnlPublicApiRequest } from '../transport';
+import { assignmentsToJsonObject, hasSavedJson, parseJsonObject } from '../helpers/payload';
+import { trmnlAccountApiRequest, trmnlPublicApiRequest } from '../transport';
 import { normalizeResponse, unwrapValidationResult } from '../utils';
 
 export async function renderMarkup(
@@ -38,11 +38,17 @@ export async function renderMarkup(
 
 		return value;
 	})();
-	const nodeParameters = this.getNode().parameters;
-	const defaultVariablesMode = typeVersion >= 1.2 ? 'input' : 'json';
-	const variablesMode = Object.prototype.hasOwnProperty.call(nodeParameters, 'variablesMode')
-		? (this.getNodeParameter('variablesMode', itemIndex) as string)
-		: defaultVariablesMode;
+	const defaultMode = typeVersion >= 1.3 ? 'auto' : typeVersion >= 1.2 ? 'input' : 'json';
+	const variablesMode = this.getNodeParameter('variablesMode', itemIndex, defaultMode);
+	// A saved v1 JSON default and a v1.2 Input Data default can look identical.
+	// Only an explicit Input Data selection may send the full item on v1.3.
+	if (variablesMode === 'auto' && !hasSavedJson(this.getNode().parameters.variables)) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Select a Variables Source. Choose Using JSON or Using Fields Below, or select Input Data to send the full input item to TRMNL.',
+			{ itemIndex },
+		);
+	}
 	const variables = unwrapValidationResult(
 		variablesMode === 'input'
 			? { ok: true, value: { ...this.getInputData()[itemIndex].json } }
@@ -55,11 +61,15 @@ export async function renderMarkup(
 		this,
 		itemIndex,
 	);
-	const response = await trmnlPublicApiRequest.call(
+	const useAccount =
+		typeVersion >= 1.3 ||
+		this.getNodeParameter('markupAuthentication', itemIndex, 'none') === 'accountApi';
+	const request = useAccount ? trmnlAccountApiRequest : trmnlPublicApiRequest;
+	const response = await request.call(
 		this,
 		{
 			method: 'POST',
-			url: 'https://trmnl.com/api/markup',
+			url: '/api/markup',
 			headers: {
 				'Content-Type': 'application/json',
 			},

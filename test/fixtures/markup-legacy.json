@@ -1,0 +1,10 @@
+{
+	"typeVersion": 1.2,
+	"parameters": {
+		"resource": "markup",
+		"operation": "render",
+		"markup": "Hello, {{ name }}!",
+		"variablesMode": "json",
+		"variables": "{\"name\":\"Fixture\"}"
+	}
+}

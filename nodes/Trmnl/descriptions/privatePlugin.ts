@@ -1,14 +1,11 @@
 import type { INodeProperties } from 'n8n-workflow';
 
-import {
-	DEFAULT_PAYLOAD_LIMIT_BYTES,
-	DEFAULT_STREAM_LIMIT,
-	TRMNL_PLUS_PAYLOAD_LIMIT_BYTES,
-} from '../helpers/payload';
+import { DEFAULT_STREAM_LIMIT, LEGACY_WEBHOOK_LIMITS, WEBHOOK_LIMITS } from '../helpers/payload';
+import { savedJsonFields } from './savedJson';
 
 function mergeVariablesModeProperty(
-	version: 1 | 1.1 | 1.2,
-	defaultValue: 'fields' | 'json',
+	version: 1 | 1.1 | 1.2 | 1.3,
+	defaultValue: 'fields' | 'json' | 'auto',
 ): INodeProperties {
 	return {
 		displayName: 'Specify Merge Variables',
@@ -16,6 +13,15 @@ function mergeVariablesModeProperty(
 		type: 'options',
 		noDataExpression: true,
 		options: [
+			...(defaultValue === 'auto'
+				? [
+						{
+							name: 'Automatic',
+							value: 'auto',
+							description: 'Use saved JSON if present. Otherwise, use the fields below.',
+						},
+					]
+				: []),
 			{
 				name: 'Using Fields Below',
 				value: 'fields',
@@ -71,6 +77,7 @@ export const privatePluginFields: INodeProperties[] = [
 	mergeVariablesModeProperty(1, 'json'),
 	mergeVariablesModeProperty(1.1, 'fields'),
 	mergeVariablesModeProperty(1.2, 'fields'),
+	mergeVariablesModeProperty(1.3, 'auto'),
 	{
 		displayName: 'Merge Variables',
 		name: 'mergeVariableAssignments',
@@ -85,8 +92,9 @@ export const privatePluginFields: INodeProperties[] = [
 			show: {
 				resource: ['privatePlugin'],
 				operation: ['setContent'],
-				mergeVariablesMode: ['fields'],
+				mergeVariablesMode: ['fields', 'auto'],
 			},
+			hide: { mergeVariables: [{ _cnd: { exists: true } }] },
 		},
 		description:
 			'Data to store for the Private Plugin. Each name becomes a top-level Liquid variable.',
@@ -106,12 +114,13 @@ export const privatePluginFields: INodeProperties[] = [
 				operation: ['setContent'],
 			},
 			hide: {
-				mergeVariablesMode: ['fields'],
+				mergeVariablesMode: ['fields', 'auto'],
 			},
 		},
 		description:
 			'Data to store for the Private Plugin. Each top-level key becomes a Liquid variable in the TRMNL markup editor.',
 	},
+	...savedJsonFields('privatePlugin'),
 	{
 		displayName: "TRMNL displays the new content on the device's next scheduled or manual refresh.",
 		name: 'refreshBehaviorNotice',
@@ -173,7 +182,23 @@ export const privatePluginFields: INodeProperties[] = [
 		description:
 			'Maximum number of values retained in each top-level array included in the Stream payload',
 	},
-	{
+	payloadOptions(
+		[1, 1.1, 1.2],
+		true,
+		'This node version checks the full request against the legacy limits. Use node v1.3 for current limits.',
+	),
+	payloadOptions(
+		[1.3],
+		false,
+		'Select the plan limit for the incoming merge variables. TRMNL checks the final stored data after Deep Merge or Stream.',
+	),
+];
+
+function payloadOptions(versions: number[], legacy: boolean, description: string): INodeProperties {
+	const { regular, plus } = legacy ? LEGACY_WEBHOOK_LIMITS : WEBHOOK_LIMITS;
+	const regularValue = legacy ? regular : 'regular';
+	const plusValue = legacy ? plus : 'plus';
+	return {
 		displayName: 'Options',
 		name: 'options',
 		type: 'collection',
@@ -183,27 +208,59 @@ export const privatePluginFields: INodeProperties[] = [
 			show: {
 				resource: ['privatePlugin'],
 				operation: ['setContent'],
+				'@version': versions,
 			},
 		},
+		// Collection children must be declared or n8n removes them on workflow load.
 		options: [
+			{
+				displayName: 'Legacy Merge Strategy',
+				name: 'mergeStrategy',
+				type: 'options',
+				default: 'replace',
+				options: [
+					{ name: 'Deep Merge', value: 'deep_merge' },
+					{ name: 'Replace', value: 'replace' },
+					{ name: 'Stream', value: 'stream' },
+				],
+				description:
+					'Applies only when Merge Strategy is fixed at Replace. An expression takes precedence. Remove this option to use Replace.',
+			},
+			{
+				displayName: 'Legacy Payload Limit Bytes',
+				name: 'payloadLimitBytes',
+				type: 'number',
+				default: regular,
+				typeOptions: { minValue: 1 },
+				description:
+					'Overrides Payload Limit and measures the full request. Remove this saved option to use the plan limit.',
+			},
+			{
+				displayName: 'Legacy Stream Limit',
+				name: 'streamLimit',
+				type: 'number',
+				default: DEFAULT_STREAM_LIMIT,
+				typeOptions: { minValue: 1 },
+				description:
+					'Applies only when Stream Limit is fixed at its default. An expression takes precedence. Remove this option to use the default.',
+			},
 			{
 				displayName: 'Payload Limit',
 				name: 'payloadLimit',
 				type: 'options',
-				default: DEFAULT_PAYLOAD_LIMIT_BYTES,
+				default: regularValue,
 				options: [
 					{
-						name: 'Regular (2 KB)',
-						value: DEFAULT_PAYLOAD_LIMIT_BYTES,
+						name: `Regular (${regular / 1024} KB)`,
+						value: regularValue,
 					},
 					{
-						name: 'TRMNL+ (5 KB)',
-						value: TRMNL_PLUS_PAYLOAD_LIMIT_BYTES,
+						name: `TRMNL+ (${plus / 1024} KB)`,
+						value: plusValue,
 					},
 				],
-				description:
-					'Choose the request-size cap documented for your TRMNL plan. Validation happens locally; this setting does not change the server-side limit.',
+				description,
 			},
 		],
-	},
-];
+	};
+}

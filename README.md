@@ -56,10 +56,10 @@ examine the possible side effects.
 
 - **TRMNL Private Plugin API** stores a saved Private Plugin Webhook URL or its
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
-- **TRMNL Account API** stores a `user_` Account API key. TRMNL requires a
-  developer license for this API. Use it for Device, Playlist Item, and
-  compatible Plugin Setting operations. Use Private Plugin Set/Get Content for
-  a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
+- **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
+  A developer license is required. Use this key for Markup Render, Device,
+  Playlist Item, and compatible Plugin Setting operations. Use Private Plugin
+  Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
 - **TRMNL Polling Header Auth API** stores the custom header name and value used
   to authenticate incoming Polling requests. Configure the same pair in TRMNL.
 
@@ -67,18 +67,83 @@ Each credential has a different trust boundary. Do not use a credential for a
 different trust boundary. Use Polling without authentication only when you
 intentionally make it public.
 
+### Account API permissions
+
+Use a scoped `trmnl_` key. Legacy `user_` keys still work on the endpoints
+that TRMNL permits. Give the key access to the selected device or plugin.
+
+| Operation                                     | Required capability |
+| --------------------------------------------- | ------------------- |
+| Device list, other reads, and Markup Render   | `read`              |
+| Set Visibility, Update Data, and Write Markup | `content`           |
+| Update Sleep Mode                             | `devices`           |
+
+The credential test lists devices without requesting your profile. When
+TRMNL returns a recognized message that only reports missing `read` access,
+the test accepts the key and reports that it could not verify writes.
+Other HTTP 403 responses fail the test. Check the key's permissions and resource restrictions.
+
+If the key is an expression, n8n evaluates it separately for each input item.
+
+## Render Liquid markup
+
+Select **Markup → Render** and a **TRMNL Account API** credential with read
+access. The node sends the template and variables to TRMNL for rendering.
+It does not change saved plugin content.
+
+Node v1.3 requires this credential. On saved v1, v1.1, and v1.2 nodes, set
+**Authentication** to **Account API** and select the credential. These versions
+keep **None (Legacy)** by default. TRMNL now returns HTTP 401 for anonymous
+requests.
+
+On v1.3, **Variables Source → Automatic** uses saved JSON from older nodes.
+If there is no saved JSON, the node stops before it sends a request.
+Select **Using JSON** or **Using Fields Below** to send specific values.
+Use `{}` for a template without variables. Select **Input Data** only if
+you want to send the full input item to TRMNL.
+
 ## Quick Start: Webhook Content
 
-1. In TRMNL, create a Private Plugin with the **Webhook** strategy.
-2. Create a **TRMNL Private Plugin API** credential in n8n.
+1. In TRMNL, save a Private Plugin with the **Webhook** strategy. Open its
+   configuration and copy the [Webhook URL](https://docs.trmnl.com/go/private-plugins/webhooks#authorization).
+   The last path segment is the Plugin Setting UUID.
+2. In n8n, create a **TRMNL Private Plugin API** credential. Paste the full URL
+   or only the UUID into **Webhook URL or Plugin Setting UUID**. Save the
+   credential. Keep both values out of workflow parameters and logs.
 3. Add a TRMNL node. Select **Private Plugin** and **Set Content**. Select
    the credential.
-4. Add merge variables with **Using Fields Below**, or use **Using JSON** for
-   nested objects and arrays.
+4. Add merge variables in the fields, or select **Using JSON** for nested
+   objects and arrays. On v1.3, **Automatic** uses saved JSON if present.
+   Select **Using JSON** to view or edit that data.
 5. Execute the node. Use those variable names in the Private Plugin Liquid
    markup.
 6. Make sure that TRMNL contains the data and shows the preview. For a device
    check, wait for the next refresh.
+
+### Webhook size limits
+
+On action node v1.3, **Set Content** checks the UTF-8 size of the JSON in
+`merge_variables`. The default limit is 5 KB. For TRMNL+, select **Options →
+Payload Limit → TRMNL+ (10 KB)**. The request wrapper does not count. For
+Deep Merge and Stream, TRMNL also checks the final stored data. The node
+does not fetch existing data before a write.
+
+Saved nodes through v1.2 keep the original 2 KB and 5 KB full-request limits.
+On upgrade to v1.3, Regular changes to 5 KB and TRMNL+ changes to 10 KB.
+The node keeps your plan selection.
+
+Older workflows can contain **Legacy Merge Strategy**, **Legacy Stream Limit**,
+or **Legacy Payload Limit Bytes** under **Options**. A legacy merge strategy
+or stream limit applies only when the main control has its fixed default
+(Replace or 10). An expression in the main control always takes precedence,
+even if it returns the default. To use a fixed default, remove the
+corresponding legacy option. A custom byte limit still applies to the
+entire request.
+
+[TRMNL webhooks with a transform](https://docs.trmnl.com/go/private-plugins/webhooks)
+can accept up to 1 MB before transformation. The node does not detect transforms
+or raise the plan limit automatically. To use the standard plan limits, reduce
+the data in n8n before you send it.
 
 ## Polling
 
