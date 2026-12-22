@@ -1,0 +1,17 @@
+{
+	"data": {
+		"logs": [
+			{
+				"level": "warn",
+				"source": "device",
+				"event_id": "00000000-0000-4000-8000-000000000001",
+				"dump": [{ "m": "Synthetic message" }]
+			}
+		],
+		"more": true,
+		"oldest_cursor": {
+			"ts": "2024-02-29 08:00:00.001",
+			"event_id": "00000000-0000-4000-8000-000000000001"
+		}
+	}
+}

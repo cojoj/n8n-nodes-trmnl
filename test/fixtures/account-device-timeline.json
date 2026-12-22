@@ -1,0 +1,36 @@
+{
+	"data": {
+		"date": "2024-02-29",
+		"today": "2024-02-29",
+		"zone": "Europe/Warsaw",
+		"available": true,
+		"query_failed": false,
+		"truncated": true,
+		"check_in": { "state": "overdue", "expected_at": "2024-02-29T08:30:00+01:00" },
+		"recorded": [
+			{
+				"at": "2024-02-29T08:00:00+01:00",
+				"outcome": "serve",
+				"supporting": [],
+				"trace_entries": []
+			}
+		],
+		"expected": [
+			{
+				"at": "2024-02-29T09:00:00+01:00",
+				"refresh_seconds": 900,
+				"source_type": "PluginSetting",
+				"source_id": 31001
+			}
+		],
+		"strip": [
+			{
+				"at": "2024-02-29T09:15:00+01:00",
+				"refresh_seconds": 900,
+				"source_type": "Mashup",
+				"source_id": 21001
+			}
+		],
+		"extra": "preserved"
+	}
+}

@@ -38,6 +38,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Get plugin setting merge variables',
 			},
 			{
+				name: 'Get Timeline',
+				value: 'getTimeline',
+				description: 'Inspect check-ins for this plugin setting across devices',
+				action: 'Get a plugin setting timeline',
+			},
+			{
 				name: 'List',
 				value: 'list',
 				description: 'List plugin settings returned by the authenticated TRMNL account',
@@ -108,6 +114,16 @@ export const pluginSettingProperties: INodeProperties[] = [
 			},
 		},
 		description: 'Numeric Plugin Setting ID or UUID, which can be supplied with an n8n expression',
+	},
+	{
+		displayName: 'Plugin Setting ID',
+		name: 'pluginSettingId',
+		type: 'string',
+		default: '',
+		required: true,
+		placeholder: '123',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getTimeline'] } },
+		description: 'Numeric ID returned by Plugin Setting List. The timeline requires a numeric ID.',
 	},
 	{
 		displayName: 'Log Level',

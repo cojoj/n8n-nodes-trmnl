@@ -3,7 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { assignmentsToJsonObject, parseJsonObject } from '../helpers/payload';
 import { trmnlAccountApiRequest } from '../transport';
-import { normalizeResponse, unwrapValidationResult } from '../utils';
+import { isObject, normalizeResponse, unwrapValidationResult } from '../utils';
 
 const PLUGIN_SETTING_UUID_PATTERN = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_-]+$/;
 const MARKUP_SIZE_PATTERN = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_-]+$/;
@@ -64,10 +64,6 @@ function getPluginSettingId(executeFunctions: IExecuteFunctions, itemIndex: numb
 		'Plugin Setting ID must be a positive integer or a UUID containing only letters, numbers, underscores, or hyphens.',
 		{ itemIndex },
 	);
-}
-
-function isObject(value: unknown): value is IDataObject {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isHealthAndLogsResponse(response: unknown): boolean {

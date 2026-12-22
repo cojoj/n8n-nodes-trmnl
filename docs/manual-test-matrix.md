@@ -97,6 +97,13 @@ Do not send requests to cause a 429 response.
 | MT-22 | Playlist Item → List | One item for each returned playlist item. The node keeps all fields. Hosted state does not change. |
 | MT-26 | Plugin Setting → Get Health & Logs | Check the default request and an exact level with a limit of 1. Each input returns one item with health and log availability. If no logs match, the item still contains health. |
 | MT-27 | Plugin Setting → Get Merge Variables on a private plugin | Check the strategy, variables, schema, and global variables. Get Data on the same setting returns HTTP 422 and points to Get Merge Variables. Do not save private output or use the preview to restore data. |
+| MT-28 | Device → Get Timeline | Check today, a previous day, and a plugin source filter. Check the telemetry flags. The previous day has no predictions. Treat the check-in summary as current status. The rotation includes all sources. |
+| MT-29 | Device → Get Logs | Request one entry. When more entries exist, use both cursor fields on the next read. Check that the page advances. Check a level and source filter. Check that invalid timestamps and event IDs fail before HTTP. Keep log content private. |
+| MT-30 | Device → Get Forecast | Request one hour. Check that the response contains the steps array. Treat each step as a prediction. |
+| MT-31 | Device → Get Playlist Coverage | Check the weekly gaps and period count. A schedule with no gaps still returns one item. |
+| MT-32 | Plugin Setting → Get Timeline | Use a numeric setting ID. Check today and a previous day. The check-in summary is null and the rotation is empty. Keep the telemetry flags. |
+| MT-33 | Device and Plugin Setting → Get Timeline outside the available history | Request tomorrow and an older date. For each successful read, compare the returned date with the requested day. If TRMNL substitutes another date, the node must return a safe error. Check Continue On Fail. |
+| MT-34 | Device → Get Logs with a shifted cursor | Get one entry with `data.more` set to true. Use the exact cursor with a limit of 20 and check that the previous event is absent. Repeat with the same event ID and add one millisecond to the timestamp. If TRMNL returns the previous event anywhere on the page, the node must return a safe error. |
 
 ## Saved workflows and credentials
 

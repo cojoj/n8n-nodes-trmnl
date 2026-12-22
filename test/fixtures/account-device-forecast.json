@@ -1,0 +1,14 @@
+{
+	"data": {
+		"steps": [
+			{
+				"at": "2024-02-29T22:00:00+01:00",
+				"reason": "asleep",
+				"playlist_item_id": null,
+				"refresh_seconds": 28800,
+				"refresh_rate_seconds": 900,
+				"render_at": null
+			}
+		]
+	}
+}
