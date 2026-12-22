@@ -2,24 +2,7 @@ import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
 import { trmnlAccountApiRequest } from '../transport';
-import { normalizeResponse } from '../utils';
-
-function getDeviceId(executeFunctions: IExecuteFunctions, itemIndex: number): number {
-	const value = String(executeFunctions.getNodeParameter('deviceId', itemIndex)).trim();
-	const numericValue = Number(value);
-
-	if (!/^\d+$/.test(value) || !Number.isSafeInteger(numericValue) || numericValue <= 0) {
-		throw new NodeOperationError(
-			executeFunctions.getNode(),
-			'Device ID must be a positive integer.',
-			{
-				itemIndex,
-			},
-		);
-	}
-
-	return numericValue;
-}
+import { getNumericId, normalizeResponse } from '../utils';
 
 function getBooleanParameter(
 	executeFunctions: IExecuteFunctions,
@@ -88,7 +71,7 @@ export async function listDevices(
 }
 
 export async function getDevice(this: IExecuteFunctions, itemIndex: number): Promise<IDataObject> {
-	const deviceId = getDeviceId(this, itemIndex);
+	const deviceId = getNumericId(this, itemIndex, 'deviceId');
 
 	const response = await trmnlAccountApiRequest.call(
 		this,
@@ -116,7 +99,7 @@ export async function updateDeviceSleepMode(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<IDataObject> {
-	const deviceId = getDeviceId(this, itemIndex);
+	const deviceId = getNumericId(this, itemIndex, 'deviceId');
 	const sleepModeEnabled = getBooleanParameter(
 		this,
 		itemIndex,

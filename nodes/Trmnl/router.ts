@@ -3,6 +3,12 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
+import {
+	getDeviceForecast,
+	getDeviceLogs,
+	getDevicePlaylistCoverage,
+	getTimeline,
+} from './actions/diagnostics';
 import { renderMarkup } from './actions/markup';
 import { listPlaylistItems, setPlaylistItemVisibility } from './actions/playlistItem';
 import {
@@ -35,6 +41,22 @@ export async function routeTrmnlOperation(
 
 	if (resource === 'device' && operation === 'get') {
 		return [await getDevice.call(this, itemIndex)];
+	}
+
+	if ((resource === 'device' || resource === 'pluginSetting') && operation === 'getTimeline') {
+		return [await getTimeline.call(this, itemIndex, resource)];
+	}
+
+	if (resource === 'device' && operation === 'getLogs') {
+		return [await getDeviceLogs.call(this, itemIndex)];
+	}
+
+	if (resource === 'device' && operation === 'getForecast') {
+		return [await getDeviceForecast.call(this, itemIndex)];
+	}
+
+	if (resource === 'device' && operation === 'getPlaylistCoverage') {
+		return [await getDevicePlaylistCoverage.call(this, itemIndex)];
 	}
 
 	if (resource === 'device' && operation === 'updateSleepMode') {

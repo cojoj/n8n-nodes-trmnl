@@ -41,9 +41,9 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
-| TRMNL | Device | List, Get, Update Sleep Mode |
+| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
 | TRMNL | Playlist Item | List, Set Visibility |
-| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Data, Update Data, Read Markup, Write Markup |
+| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -85,14 +85,88 @@ Other HTTP 403 responses fail the test. Check the key's permissions and resource
 
 If the key is an expression, n8n evaluates it separately for each input item.
 
+### Device ID compatibility
+
+**Device → Get** and **Device → Update Sleep Mode** now reject arrays before
+they send a request. This includes saved workflows that previously passed
+a one-element array. Use a positive integer or a string of digits.
+If an expression returns a list, select the intended device ID explicitly.
+
+## Diagnose a device
+
+Use a scoped **TRMNL Account API** key with `read` access. After **Device → List**,
+use `{{ $json.id }}` for **Device ID**. Each diagnostic operation returns one
+item per input. These reads do not trigger a device check-in or advance the
+playlist. Timelines and logs can contain private information. Check execution
+retention before you use them.
+
+### Device → Get Timeline
+
+Leave **Timeline Date** empty for today in the account time zone. To select a
+day, use `YYYY-MM-DD`. The node rejects invalid dates before it sends a request.
+
+TRMNL can return a different day for a date outside the available history.
+In live tests, both timelines returned dates from today through 29 days ago.
+This range can change. If TRMNL substitutes another date, the node returns
+an error to prevent duplicate or mislabeled reports.
+
+- `data.recorded` contains recorded check-ins. Check `data.available` and
+  `data.query_failed` before you interpret an empty list. The node rejects
+  recorded events if telemetry is unavailable or the query failed.
+  If `data.truncated` is true, the result covers only part of the day.
+- `data.expected` contains predictions. Set **Timeline Source** to
+  `PluginSetting:123` or `Mashup:456` to filter recorded and expected check-ins.
+- `data.strip` shows the full rotation across all sources for the next 3, 12,
+  or 24 hours. Only today's timeline includes predictions and the rotation.
+
+Use `data.recorded` for historical analysis. Treat `data.check_in` as the
+current device status, even when you request a previous day.
+
+For an overdue alert, use an **If** node after today's device timeline.
+Check `{{ $json.data.check_in?.state === 'overdue' }}`. A device can also be
+asleep, on time, or unseen. A check-in does not confirm a physical screen update.
+
+### Device → Get Logs
+
+Get one page of logs, newest first. Select an exact level or source, or keep
+**All**. **Log Limit** accepts 1 to 100 and defaults to 20.
+
+To get an older page, first check that `data.more` is true. Keep the device
+ID and filters the same. Enable **Use Log Cursor** on the next **Get Logs**
+node and set both fields. Copy the full timestamp, including fractional
+seconds, and the event UUID. The node rejects invalid cursors before HTTP.
+The operation fails if the previous cursor's event ID appears in the next
+page or its cursor. It also fails if TRMNL returns an empty page with
+`more` set to true. Stop pagination on errors.
+
+| Field            | Expression                                |
+| ---------------- | ----------------------------------------- |
+| Before Timestamp | `{{ $json.data.oldest_cursor.ts }}`       |
+| Before Event ID  | `{{ $json.data.oldest_cursor.event_id }}` |
+
+### Device → Get Forecast and Get Playlist Coverage
+
+**Get Forecast** simulates the next 1 to 48 hours (default 24). Inspect
+`data.steps` for wait times, reasons, and the next predicted render.
+
+**Get Playlist Coverage** returns `data.period_count` and `data.gaps`.
+A gap is a period with no scheduled item. Days run from Sunday (0) to
+Saturday (6). Each window gives the start and end minutes from midnight
+in the account time zone. The end minute is inclusive.
+
 ## Diagnose a plugin
 
 Select **Plugin Setting** and a scoped **TRMNL Account API** key (`trmnl_`)
 with `read` access to the selected setting. If a legacy `user_` key passes
 the credential test but diagnostics return HTTP 403, use a scoped key.
-Enter the Plugin Setting ID or UUID. After **Plugin Setting → List**, use
-`{{ $json.id }}` to check each returned setting. Each diagnostic operation
-returns one item per input. Neither operation starts a refresh.
+After **Plugin Setting → List**, use `{{ $json.id }}` to check each returned
+setting. **Get Timeline** requires a numeric ID. **Get Health & Logs** and
+**Get Merge Variables** also accept a UUID. Each operation returns one
+item per input. These reads do not start a refresh.
+
+- **Get Timeline** shows recorded and expected check-ins for a plugin setting
+  across devices. Use the same date and telemetry checks as for a device
+  timeline. The response has a null `data.check_in` and an empty `data.strip`.
 
 - **Get Health & Logs** returns `data.health`, `data.logs_status`, and
   `data.logs`. Select one exact log level or keep **All**. The default limit

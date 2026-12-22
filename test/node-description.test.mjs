@@ -48,7 +48,15 @@ describe('TRMNL node description', () => {
 		assert.ok(operation && 'options' in operation && operation.options);
 		assert.deepEqual(
 			operation.options.map((option) => option.value),
-			['get', 'list', 'updateSleepMode'],
+			[
+				'get',
+				'getForecast',
+				'getLogs',
+				'getPlaylistCoverage',
+				'getTimeline',
+				'list',
+				'updateSleepMode',
+			],
 		);
 
 		assert.ok(resource.options.some((option) => option.value === 'playlistItem'));
@@ -83,6 +91,7 @@ describe('TRMNL node description', () => {
 				'getDetails',
 				'getHealthAndLogs',
 				'getMergeVariables',
+				'getTimeline',
 				'list',
 				'readMarkup',
 				'updateData',
@@ -120,7 +129,14 @@ describe('TRMNL node description', () => {
 		const notice = properties.find((property) => property.name === 'deviceSleepWriteNotice');
 
 		assert.ok(deviceId);
-		assert.deepEqual(deviceId.displayOptions?.show?.operation, ['get', 'updateSleepMode']);
+		assert.deepEqual(deviceId.displayOptions?.show?.operation, [
+			'get',
+			'getForecast',
+			'getLogs',
+			'getPlaylistCoverage',
+			'getTimeline',
+			'updateSleepMode',
+		]);
 		assert.ok(enabled);
 		assert.equal(enabled.type, 'boolean');
 		assert.equal(enabled.default, false);

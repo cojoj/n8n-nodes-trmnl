@@ -44,6 +44,24 @@ export const trmnlProperties: INodeProperties[] = [
 	...deviceProperties,
 	...playlistItemProperties,
 	...pluginSettingProperties,
+	{
+		displayName: 'Timeline Date',
+		name: 'timelineDate',
+		type: 'string',
+		default: '',
+		placeholder: 'YYYY-MM-DD',
+		displayOptions: { show: { resource: ['device', 'pluginSetting'], operation: ['getTimeline'] } },
+		description:
+			'Calendar date in the account time zone. Leave empty for today. The operation fails if TRMNL returns a different day.',
+	},
+	{
+		displayName:
+			'Check data.available, data.query_failed and data.truncated before you use recorded events. Expected check-ins are predictions. Timelines can contain private data.',
+		name: 'timelineNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['device', 'pluginSetting'], operation: ['getTimeline'] } },
+	},
 	privatePluginOperation,
 	markupOperation,
 	...privatePluginFields,

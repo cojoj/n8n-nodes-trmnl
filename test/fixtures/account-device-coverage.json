@@ -1,0 +1,6 @@
+{
+	"data": {
+		"gaps": [{ "week_days": [0, 6], "covered": [[60, 1439]], "uncovered": [[0, 59]] }],
+		"period_count": 2
+	}
+}

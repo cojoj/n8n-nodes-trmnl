@@ -1,6 +1,28 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+export function isObject(value: unknown): value is IDataObject {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function getNumericId(
+	executeFunctions: IExecuteFunctions,
+	itemIndex: number,
+	name: 'deviceId' | 'pluginSettingId',
+): number {
+	const raw = executeFunctions.getNodeParameter(name, itemIndex);
+	const id = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
+	if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+		const label = name === 'deviceId' ? 'Device ID' : 'Plugin Setting ID';
+		throw new NodeOperationError(
+			executeFunctions.getNode(),
+			`${label} must be a positive integer.`,
+			{ itemIndex },
+		);
+	}
+	return id;
+}
+
 export function normalizeResponse(response: unknown): IDataObject {
 	if (response && typeof response === 'object' && !Array.isArray(response)) {
 		return response as IDataObject;

@@ -177,10 +177,14 @@ function getApiErrorMessage(
 
 	if (statusCode === 403 && context.credentialBoundary === 'accountApi') {
 		if (
-			context.resource === 'pluginSetting' &&
-			(context.operation === 'getHealthAndLogs' || context.operation === 'getMergeVariables')
+			(context.resource === 'pluginSetting' &&
+				['getHealthAndLogs', 'getMergeVariables', 'getTimeline'].includes(context.operation)) ||
+			(context.resource === 'device' &&
+				['getTimeline', 'getLogs', 'getForecast', 'getPlaylistCoverage'].includes(
+					context.operation,
+				))
 		) {
-			return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Use a scoped trmnl_ key with read access to this Plugin Setting. Legacy user_ keys may not support this operation.`;
+			return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Use a scoped trmnl_ key with read access to this ${context.target}. Legacy user_ keys may not support this operation.`;
 		}
 		const capability = !context.write
 			? 'read'
@@ -247,7 +251,7 @@ function createTrmnlApiError(
 	return buildTrmnlApiError(executeFunctions, context.itemIndex, message, safeContext);
 }
 
-function buildTrmnlApiError(
+export function buildTrmnlApiError(
 	executeFunctions: IExecuteFunctions,
 	itemIndex: number,
 	message: string,
