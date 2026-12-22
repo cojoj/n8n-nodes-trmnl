@@ -5,7 +5,14 @@ import { describe, it } from 'node:test';
 import { TrmnlTrigger } from '../dist/nodes/Trmnl/TrmnlTrigger.node.js';
 import { loadFixture } from './helpers/load-fixture.mjs';
 
-const { NodeHelpers, Workflow } = createRequire(import.meta.url)('n8n-workflow');
+const load = createRequire(import.meta.url);
+const { Expression, NodeHelpers, Workflow } = load('n8n-workflow');
+
+// Newer n8n versions leave evaluator registration to the host. Use its bundled version.
+if (Expression.registerLegacyEvaluator) {
+	const loadFromWorkflow = createRequire(load.resolve('n8n-workflow'));
+	Expression.registerLegacyEvaluator(loadFromWorkflow('@n8n/tournament').Tournament);
+}
 
 function createWebhookContext({
 	parameters = { httpMethod: 'GET', authentication: 'none' },
