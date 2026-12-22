@@ -15,6 +15,9 @@
 		"primaryDocumentation": [
 			{
 				"url": "https://docs.trmnl.com/go"
+			},
+			{
+				"url": "https://docs.trmnl.com/go/private-plugins/async-polling"
 			}
 		]
 	}

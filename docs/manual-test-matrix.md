@@ -62,6 +62,27 @@ Do not send requests to cause a 429 response.
 | MT-12 | Active Polling workflow with its public production URL | TRMNL starts one execution. It receives HTTP 200 with the last node's first root JSON object and no n8n envelope. |
 | MT-13 | Polling Header Auth with correct, incorrect, and missing values | Correct auth starts one execution and renders the expected variables. Incorrect and missing values return 401 without an execution. Workflow input contains no request headers. Remove the public exposure and temporary secret after the test. |
 
+## Async Polling
+
+### MT-25 · Real refresh and one-time callback
+
+1. Record the current plugin list and playlist. Use a disposable Private Plugin
+   on a Developer edition account. Save markup that shows `{{ message }}`.
+2. Switch an anonymous **TRMNL Trigger** to Async Polling. Verify that n8n
+   requires the header credential. Connect the trigger to a three-second **Wait**
+   and **Send Callback**. Use Header Auth and one unique synthetic `message`.
+   Use the [setup instructions](../README.md#async-polling). Expose only the
+   production webhook over HTTPS.
+3. Verify that a missing header returns 401. With a correct header, verify
+   that a versionless callback returns 400. Neither request starts a workflow.
+4. Use a real plugin refresh. Verify one HTTP 202 before the wait ends, one
+   execution with a versioned callback and no header, and one successful
+   callback. Never save the URL as evidence or replay it.
+5. Read the stored merge variables independently. Check the same marker in
+   the rendered preview. Report physical-device observation separately.
+6. Delete the disposable plugin. Compare the plugin list and playlist with the
+   checkpoint. Stop the tunnel and remove temporary credentials and test data.
+
 ## Account API Reads
 
 <!-- prettier-ignore -->

@@ -26,6 +26,28 @@ Do not use a credential for a different trust boundary. Private Plugin endpoints
 accept only documented TRMNL URLs and UUID shorthand. Do not put secrets in
 logs, fixtures, screenshots, or errors.
 
+## Async Polling
+
+The trigger defaults to synchronous Polling. Async Polling requires Header Auth
+because the incoming request supplies the destination for workflow data.
+The trigger keeps the saved Polling authentication setting when you change
+strategies. It uses this setting only for synchronous Polling.
+The trigger validates the decoded `callback` query parameter before n8n sends
+HTTP 202. It exposes the URL once as `callbackUrl` and omits the header.
+Restrict access to stored execution data.
+
+Send Callback resolves each URL and payload once before it starts a batch.
+It validates the URL again because an expression can change it. It checks
+that each payload is a non-empty object after JSON serialization. An empty
+replacement, an invalid item, or a duplicate URL stops the whole batch before
+any write. The duplicate check compares numeric versions. It does not store
+URLs across executions or prevent a workflow retry.
+It accepts only `https://trmnl.com/api/async_callbacks/{id}?v={digits}`.
+It preserves the exact version, disables redirects, and sends only the
+`merge_variables` object in a single POST per item. It attaches no credential.
+The action requires HTTP 200 and `status` equal to `ok`. It discards other
+response data. Each URL works once. Do not retry a callback.
+
 ## Compatibility Contract
 
 Names, operation values, parameters, defaults, versions, output shapes, and item
@@ -44,7 +66,6 @@ one time, hosted state can change more than one time.
 
 These surfaces are not part of the 1.0 contract:
 
-- Async Polling callbacks
 - Device Display API operations and routes that can advance playlist state
 - Force Refresh
 - Image upload

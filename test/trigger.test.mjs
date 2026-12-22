@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 import { TrmnlTrigger } from '../dist/nodes/Trmnl/TrmnlTrigger.node.js';
 import { loadFixture } from './helpers/load-fixture.mjs';
+
+const load = createRequire(import.meta.url);
+const { Expression, NodeHelpers, Workflow } = load('n8n-workflow');
+
+// Newer n8n versions leave evaluator registration to the host. Use its bundled version.
+if (Expression.registerLegacyEvaluator) {
+	const loadFromWorkflow = createRequire(load.resolve('n8n-workflow'));
+	Expression.registerLegacyEvaluator(loadFromWorkflow('@n8n/tournament').Tournament);
+}
 
 function createWebhookContext({
 	parameters = { httpMethod: 'GET', authentication: 'none' },
@@ -54,22 +64,194 @@ function createWebhookContext({
 }
 
 describe('TRMNL Trigger', () => {
-	it('returns the last node root JSON with HTTP 200', () => {
-		const { description } = new TrmnlTrigger();
-		const webhook = description.webhooks?.[0];
-
-		assert.ok(webhook);
-		assert.equal(description.usableAsTool, undefined);
+	it('keeps the synchronous response for saved workflows and acknowledges async polls with an empty 202', () => {
+		const trigger = new TrmnlTrigger();
+		const webhook = trigger.description.webhooks[0];
+		assert.equal(trigger.description.usableAsTool, undefined);
 		assert.equal(webhook.httpMethod, '={{$parameter["httpMethod"]}}');
-		assert.equal(webhook.responseMode, 'lastNode');
-		assert.equal(webhook.responseCode, undefined);
-		assert.equal(webhook.responseData, 'firstEntryJson');
+		for (const [parameters, expected] of [
+			[{}, ['lastNode', 200, 'firstEntryJson']],
+			[{ strategy: 'polling' }, ['lastNode', 200, 'firstEntryJson']],
+			[{ strategy: 'asyncPolling' }, ['onReceived', 202, 'noData']],
+		]) {
+			const node = {
+				name: 'Trigger',
+				id: 'trigger',
+				position: [0, 0],
+				type: 'test.trmnlTrigger',
+				typeVersion: 1.1,
+				parameters,
+			};
+			const workflow = new Workflow({
+				id: 'test',
+				name: 'test',
+				nodes: [node],
+				connections: {},
+				active: false,
+				nodeTypes: { getByNameAndVersion: () => trigger },
+			});
+			const actual = ['responseMode', 'responseCode', 'responseData'].map((key) =>
+				workflow.expression.getSimpleParameterValue(node, webhook[key], 'internal', {}, undefined),
+			);
+			assert.deepEqual(actual, expected);
+		}
+	});
+
+	it('preserves one current callback URL and omits the header and duplicate URL from async output', async () => {
+		const callback = 'https://trmnl.com/api/async_callbacks/test-123?v=007';
+		for (const httpMethod of ['GET', 'POST']) {
+			const { context } = createWebhookContext({
+				parameters: { strategy: 'asyncPolling', httpMethod, authentication: 'headerAuth' },
+				headers: { 'X-TRMNL-Token': 'expected-token' },
+				query: { callback, size: 'full' },
+				body: { page: 2 },
+			});
+			assert.deepEqual(await new TrmnlTrigger().webhook.call(context), {
+				workflowData: [
+					[
+						{
+							json: {
+								event: 'asyncPolling',
+								callbackUrl: callback,
+								query: { size: 'full' },
+								requestMethod: httpMethod,
+								body: { page: 2 },
+								params: {},
+							},
+						},
+					],
+				],
+			});
+		}
+	});
+
+	it('requires the header credential when switching from anonymous polling on either saved version', async () => {
+		const trigger = new TrmnlTrigger();
+		const { description } = trigger;
+		const callback = 'https://trmnl.com/api/async_callbacks/test?v=1';
+		for (const [typeVersion, saved] of [
+			[1, {}],
+			[1.1, { authentication: 'none' }],
+		]) {
+			for (const strategy of ['polling', 'asyncPolling']) {
+				const parameters = { ...saved, strategy, httpMethod: 'GET' };
+				const node = { typeVersion, parameters };
+				const values = NodeHelpers.getNodeParameters(
+					description.properties,
+					parameters,
+					true,
+					false,
+					node,
+					description,
+				);
+				const visible = description.credentials.filter(
+					(c) => c.required && NodeHelpers.displayParameter(values, c, node, description),
+				);
+				assert.deepEqual(
+					visible.map((c) => c.name),
+					strategy === 'polling' ? [] : ['trmnlPollingHeaderAuthApi'],
+				);
+				assert.equal(values.authentication, 'none');
+				if (strategy === 'polling') continue;
+				for (const headers of [
+					{},
+					{ 'x-trmnl-token': 'wrong' },
+					{ 'x-trmnl-token': 'expected-token' },
+				]) {
+					const { context, response } = createWebhookContext({
+						typeVersion,
+						parameters,
+						headers,
+						query: { callback },
+					});
+					const result = await trigger.webhook.call(context);
+					if (headers['x-trmnl-token'] === 'expected-token') {
+						assert.equal(result.workflowData[0][0].json.callbackUrl, callback);
+					} else {
+						assert.deepEqual(result, { noWebhookResponse: true });
+						assert.equal(response.statusCode, 401);
+					}
+				}
+			}
+		}
+	});
+
+	it('preserves Polling authentication through strategy changes and workflow saves', async () => {
+		const trigger = new TrmnlTrigger();
+		const { description } = trigger;
+		const credential = description.credentials[0];
+		for (const [typeVersion, defaultAuth] of [
+			[1, 'none'],
+			[1.1, 'headerAuth'],
+		]) {
+			for (const authentication of [undefined, 'none', 'headerAuth']) {
+				const expected = authentication ?? defaultAuth;
+				let saved = { authentication };
+				for (const strategy of ['polling', 'asyncPolling', 'polling']) {
+					const node = { typeVersion, parameters: { ...saved, strategy } };
+					const normalize = (params, defaults) =>
+						NodeHelpers.getNodeParameters(
+							description.properties,
+							params,
+							defaults,
+							false,
+							node,
+							description,
+						);
+					// n8n omits default values on save and restores them on load.
+					saved = normalize(normalize(node.parameters, true), false);
+					const parameters = normalize(saved, true);
+					assert.equal(parameters.authentication, expected);
+					const needsHeader = strategy === 'asyncPolling' || expected === 'headerAuth';
+					assert.equal(
+						NodeHelpers.displayParameter(parameters, credential, node, description),
+						needsHeader,
+					);
+					const { context, response } = createWebhookContext({ typeVersion, parameters });
+					const result = await trigger.webhook.call(context);
+					if (needsHeader) {
+						assert.equal(response.statusCode, 401);
+						assert.equal(result.workflowData, undefined);
+					} else {
+						assert.equal(result.workflowData[0][0].json.event, 'polling');
+					}
+				}
+			}
+		}
+	});
+
+	it('rejects missing credentials before validating an async callback', async () => {
+		const { context, response } = createWebhookContext({
+			parameters: { strategy: 'asyncPolling' },
+			credentialError: new Error('missing'),
+		});
+		assert.deepEqual(await new TrmnlTrigger().webhook.call(context), { noWebhookResponse: true });
+		assert.equal(response.statusCode, 401);
+	});
+
+	it('rejects unversioned or ambiguous callbacks before starting an async workflow', async () => {
+		const url = 'https://trmnl.com/api/async_callbacks/test';
+		for (const callback of [
+			url,
+			undefined,
+			[url + '?v=1', url + '?v=2'],
+			'https://example.com/api/async_callbacks/test?v=1',
+		]) {
+			const { context, response } = createWebhookContext({
+				parameters: { strategy: 'asyncPolling', httpMethod: 'GET' },
+				query: { callback },
+				headers: { 'X-TRMNL-Token': 'expected-token' },
+			});
+			assert.deepEqual(await new TrmnlTrigger().webhook.call(context), { noWebhookResponse: true });
+			assert.equal(response.statusCode, 400);
+			assert.equal(response.ended, true);
+		}
 	});
 
 	it('light-versions Polling authentication without changing saved v1 defaults', () => {
 		const { version, properties } = new TrmnlTrigger().description;
 		const authenticationProperties = properties.filter(
-			(property) => property.name === 'authentication',
+			(property) => property.name === 'authentication' && property.type === 'options',
 		);
 
 		assert.deepEqual(version, [1, 1.1]);
@@ -89,11 +271,14 @@ describe('TRMNL Trigger', () => {
 	it('keeps Polling guidance concise while documenting production requirements', () => {
 		const properties = new TrmnlTrigger().description.properties;
 		const authenticationProperties = properties.filter(
-			(property) => property.name === 'authentication',
+			(property) => property.name === 'authentication' && property.type === 'options',
 		);
 		const setupNotice = properties.find((property) => property.name === 'pollingSetupNotice');
 
-		assert.equal(properties.filter((property) => property.type === 'notice').length, 1);
+		const asyncNotice = properties.find((property) => property.name === 'asyncPollingSetupNotice');
+		assert.deepEqual(asyncNotice.displayOptions.show.strategy, ['asyncPolling']);
+		assert.match(asyncNotice.displayName, /callback_url \| url_encode/);
+		assert.deepEqual(setupNotice.displayOptions.show.strategy, ['polling']);
 		for (const authenticationProperty of authenticationProperties) {
 			assert.match(authenticationProperty.description ?? '', /Name: Value/);
 		}

@@ -1,6 +1,7 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
 import { renderMarkup } from './actions/markup';
 import { listPlaylistItems, setPlaylistItemVisibility } from './actions/playlistItem';
@@ -17,9 +18,14 @@ import { getPrivatePluginContent, setPrivatePluginContent } from './actions/priv
 export async function routeTrmnlOperation(
 	this: IExecuteFunctions,
 	itemIndex: number,
+	callback?: AsyncCallback,
 ): Promise<IDataObject[]> {
 	const resource = this.getNodeParameter('resource', itemIndex) as string;
 	const operation = this.getNodeParameter('operation', itemIndex) as string;
+
+	if (resource === 'asyncPolling' && operation === 'sendCallback' && callback) {
+		return [await sendAsyncCallback.call(this, itemIndex, callback)];
+	}
 
 	if (resource === 'device' && operation === 'list') {
 		return await listDevices.call(this, itemIndex);

@@ -45,6 +45,8 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Playlist Item | List, Set Visibility |
 | TRMNL | Plugin Setting | List, Get Details, Get Data, Update Data, Read Markup, Write Markup |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
+| TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
+| TRMNL | Async Polling | Send Callback |
 
 Action operations do not have automatic retries. Use **Retry On Fail** only for
 temporary read errors or Markup Render. Before you use it for a write operation,
@@ -91,6 +93,46 @@ operation is synchronous.
 Use Header Auth. Type the same pair in TRMNL Polling Headers as `Name: Value` or
 `name=value`. Incorrect credentials return HTTP 401 before the workflow starts.
 The workflow data does not contain the incoming headers.
+
+## Async Polling
+
+Use [Async Polling](https://docs.trmnl.com/go/private-plugins/async-polling)
+when a workflow needs time to prepare the data. The device that owns the plugin
+must have Developer edition. Existing workflows keep synchronous Polling.
+
+1. In **TRMNL Trigger**, select **Async Polling**. Select a Polling Header Auth
+   credential and the HTTP method. Async Polling always requires this credential,
+   even if the previous Polling configuration used **None**.
+2. Connect your processing steps. Finish with **TRMNL → Async Polling → Send
+   Callback**. If the workflow produces several items for one refresh, use
+   **Aggregate** to combine them first. Leave **Retry On Fail** off.
+3. Keep **Callback URL** mapped to `{{ $json.callbackUrl }}`. If an intermediate
+   node removes that field, use `{{ $('TRMNL Trigger').first().json.callbackUrl }}`
+   with the name of your trigger. Never paste a saved callback URL.
+4. Set **Merge Variables** to a non-empty JSON object such as `{"message":"Ready"}`. The
+   node adds the `merge_variables` wrapper. The callback replaces all variables.
+   Send only the display data. The limit is 5 KB, or 10 KB for TRMNL+.
+5. Activate the workflow. In a TRMNL Private Plugin, select **Async Polling**.
+   Match the method and secret header. Append the following query to the public
+   HTTPS production URL in **Polling URL**.
+
+   ```text
+   ?callback={{ callback_url | url_encode }}
+   ```
+
+6. Save markup such as `<div class="layout">{{ message }}</div>` and run a real
+   refresh. **Test request** omits the version, so the trigger returns HTTP 400
+   and skips execution. A missing or incorrect header returns HTTP 401.
+
+The action checks every item before the first POST. If any URL is repeated or
+any input is invalid, it sends no callbacks for that batch. With **Continue On
+Fail**, each input gets a paired error. Distinct callback URLs can share a batch.
+
+On a valid request, the trigger answers HTTP 202 and emits `event` set to
+`asyncPolling` and a one-time `callbackUrl`. The action must post within 15
+minutes. A successful response returns `{"status":"ok"}`. On HTTP 410, wait
+for the next refresh. Treat the URL as sensitive. Restrict access to execution
+history and avoid saving or pinning trigger data.
 
 ## Compatibility
 
