@@ -78,7 +78,16 @@ describe('TRMNL node description', () => {
 		);
 		assert.deepEqual(
 			pluginSettingOperation.options.map((option) => option.value),
-			['getData', 'getDetails', 'list', 'readMarkup', 'updateData', 'writeMarkup'],
+			[
+				'getData',
+				'getDetails',
+				'getHealthAndLogs',
+				'getMergeVariables',
+				'list',
+				'readMarkup',
+				'updateData',
+				'writeMarkup',
+			],
 		);
 	});
 
@@ -156,8 +165,33 @@ describe('TRMNL node description', () => {
 		assert.ok(pluginSettingId);
 		assert.equal(pluginSettingId.type, 'string');
 		assert.equal(pluginSettingId.required, true);
-		assert.deepEqual(pluginSettingId.displayOptions?.show?.operation, ['getData', 'updateData']);
+		assert.deepEqual(pluginSettingId.displayOptions?.show?.operation, [
+			'getData',
+			'getHealthAndLogs',
+			'getMergeVariables',
+			'updateData',
+		]);
 		assert.ok(properties.every((property) => property.type !== 'resourceLocator'));
+	});
+
+	it('shows the documented filters only for Get Health & Logs', () => {
+		const { properties } = new Trmnl().description;
+		const level = properties.find((property) => property.name === 'logLevel');
+		const limit = properties.find((property) => property.name === 'logLimit');
+		for (const field of [level, limit]) {
+			assert.deepEqual(field.displayOptions.show, {
+				resource: ['pluginSetting'],
+				operation: ['getHealthAndLogs'],
+			});
+		}
+		assert.equal(level.default, 'all');
+		assert.deepEqual(
+			level.options.map((option) => option.value),
+			['all', 'debug', 'error', 'info', 'warn'],
+		);
+		assert.equal(limit.default, 20);
+		assert.equal(limit.typeOptions.minValue, 1);
+		assert.equal(limit.typeOptions.maxValue, 50);
 	});
 
 	it('keeps markup sizes open, expression-friendly, and safe by default', () => {

@@ -1,0 +1,12 @@
+{
+	"data": {
+		"strategy": "polling",
+		"variables": { "status": "ready" },
+		"schema": { "status": "string" },
+		"global_variables": { "trmnl": {} },
+		"transform_raw_input": { "reading": 2 },
+		"transform_raw_input_schema": { "reading": "number" },
+		"sensor_readings": [{ "temperature": 23 }],
+		"extra": "preserved"
+	}
+}

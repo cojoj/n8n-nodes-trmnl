@@ -1,0 +1,8 @@
+{
+	"data": {
+		"health": { "state": "active", "last_refresh": null, "error_retry_count": 0 },
+		"logs_status": "available",
+		"logs": [{ "level": "info", "dump": [{ "m": "Synthetic event" }] }],
+		"extra": "preserved"
+	}
+}

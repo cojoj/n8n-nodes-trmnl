@@ -110,7 +110,7 @@ function describeRetryAfter(retryAfter: string): string {
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
 	if (context.resource === 'pluginSetting' && context.operation === 'getData') {
-		return 'TRMNL has no data available for this Plugin Setting. Its source may not have refreshed yet.';
+		return 'TRMNL could not return data for this Plugin Setting. Get Data requires a native plugin. For a private plugin, use Get Merge Variables. For stored Webhook content, use Private Plugin → Get Content.';
 	}
 
 	if (context.resource === 'pluginSetting' && context.operation === 'updateData') {
@@ -176,6 +176,12 @@ function getApiErrorMessage(
 	}
 
 	if (statusCode === 403 && context.credentialBoundary === 'accountApi') {
+		if (
+			context.resource === 'pluginSetting' &&
+			(context.operation === 'getHealthAndLogs' || context.operation === 'getMergeVariables')
+		) {
+			return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Use a scoped trmnl_ key with read access to this Plugin Setting. Legacy user_ keys may not support this operation.`;
+		}
 		const capability = !context.write
 			? 'read'
 			: context.resource === 'device'
@@ -229,15 +235,6 @@ function createTrmnlApiError(
 			: undefined;
 	const networkErrorCode = statusCode === undefined ? getNetworkErrorCode(error) : undefined;
 	const message = getApiErrorMessage(context, statusCode, retryAfter);
-	const errorResponse: JsonObject = {
-		message,
-		...(statusCode === undefined ? {} : { statusCode }),
-	};
-	const apiError = new NodeApiError(executeFunctions.getNode(), errorResponse, {
-		httpCode: statusCode === undefined ? undefined : String(statusCode),
-		itemIndex: context.itemIndex,
-		message,
-	});
 	const safeContext: TrmnlApiErrorContext = {
 		operation: context.operation,
 		operationLabel: context.operationLabel,
@@ -247,6 +244,25 @@ function createTrmnlApiError(
 		...(retryAfter === undefined ? {} : { retryAfter }),
 	};
 
+	return buildTrmnlApiError(executeFunctions, context.itemIndex, message, safeContext);
+}
+
+function buildTrmnlApiError(
+	executeFunctions: IExecuteFunctions,
+	itemIndex: number,
+	message: string,
+	safeContext: TrmnlApiErrorContext,
+): NodeApiError {
+	const { statusCode } = safeContext;
+	const errorResponse: JsonObject = {
+		message,
+		...(statusCode === undefined ? {} : { statusCode }),
+	};
+	const apiError = new NodeApiError(executeFunctions.getNode(), errorResponse, {
+		httpCode: statusCode === undefined ? undefined : String(statusCode),
+		itemIndex,
+		message,
+	});
 	return Object.assign(apiError, {
 		trmnlContext: safeContext,
 		trmnlSanitized: true,
@@ -283,6 +299,7 @@ export async function trmnlAccountApiRequest(
 	this: IExecuteFunctions,
 	options: IHttpRequestOptions,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+	isValidResponse?: (response: unknown) => boolean,
 ): Promise<unknown> {
 	// The HTTP helper uses item zero unless it receives the resolved credential.
 	let data: ICredentialDataDecryptedObject;
@@ -311,7 +328,7 @@ export async function trmnlAccountApiRequest(
 		type: 'trmnlAccountApi',
 		data,
 	};
-	return await requestWithErrorHandling(
+	const response = await requestWithErrorHandling(
 		this,
 		async () =>
 			await this.helpers.httpRequestWithAuthentication.call(
@@ -326,6 +343,20 @@ export async function trmnlAccountApiRequest(
 			),
 		{ ...context, credentialBoundary: 'accountApi' },
 	);
+	if (isValidResponse && !isValidResponse(response)) {
+		const { itemIndex, operation, operationLabel, resource } = context;
+		throw buildTrmnlApiError(
+			this,
+			itemIndex,
+			`TRMNL returned an invalid response while ${operationLabel}.`,
+			{
+				operation,
+				operationLabel,
+				resource,
+			},
+		);
+	}
+	return response;
 }
 
 export async function trmnlPrivatePluginApiRequest(
