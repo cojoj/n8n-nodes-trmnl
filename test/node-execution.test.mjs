@@ -504,6 +504,194 @@ describe('TRMNL node execution', () => {
 		assert.deepEqual(uuid.result[0][0].json, httpResponse);
 	});
 
+	it('sends the default log limit without a level filter after workflow reload', async () => {
+		const node = reloadNode({
+			typeVersion: 1.3,
+			parameters: {
+				resource: 'pluginSetting',
+				operation: 'getHealthAndLogs',
+				pluginSettingId: '31001',
+			},
+		});
+		assert.equal(node.parameters.logLevel, 'all');
+		assert.equal(node.parameters.logLimit, 20);
+		const { requests } = await executeWith({
+			...node,
+			httpResponse: loadFixture('account-plugin-setting-logs.json'),
+		});
+		assert.deepEqual(requests, [
+			{
+				authentication: 'trmnlAccountApi',
+				options: {
+					method: 'GET',
+					url: 'https://trmnl.com/api/plugin_settings/31001/logs',
+					qs: { limit: 20 },
+					json: true,
+				},
+			},
+		]);
+	});
+
+	it('applies exact log levels, limits and identifiers per input', async () => {
+		const parameters = { resource: 'pluginSetting', operation: 'getHealthAndLogs' };
+		const levels = ['warn', 'info', 'debug', 'error'];
+		const parametersByItem = levels.map((logLevel, i) => ({
+			...parameters,
+			logLevel,
+			logLimit: i === 0 ? 1 : 50,
+			pluginSettingId: i === 0 ? 'synthetic-uuid' : 31001,
+		}));
+		const { requests } = await executeWith({
+			parameters,
+			parametersByItem,
+			inputItems: levels.map(() => ({ json: {} })),
+			httpResponse: loadFixture('account-plugin-setting-logs.json'),
+		});
+		assert.deepEqual(
+			requests.map(({ options }) => options.qs),
+			levels.map((level, i) => ({ level, limit: i === 0 ? 1 : 50 })),
+		);
+		assert.equal(
+			requests[0].options.url,
+			'https://trmnl.com/api/plugin_settings/synthetic-uuid/logs',
+		);
+		assert.equal(requests[1].options.url, 'https://trmnl.com/api/plugin_settings/31001/logs');
+	});
+
+	it('requests merge variables by ID or UUID without stale log filters', async () => {
+		for (const pluginSettingId of ['31001', 'synthetic-uuid']) {
+			const node = reloadNode({
+				typeVersion: 1.3,
+				parameters: {
+					resource: 'pluginSetting',
+					operation: 'getMergeVariables',
+					pluginSettingId,
+					logLevel: 'info',
+					logLimit: 2,
+				},
+			});
+			assert.equal(node.parameters.logLevel, undefined);
+			assert.equal(node.parameters.logLimit, undefined);
+			const { requests } = await executeWith({
+				...node,
+				httpResponse: loadFixture('account-plugin-setting-merge-variables.json'),
+			});
+			assert.deepEqual(requests, [
+				{
+					authentication: 'trmnlAccountApi',
+					options: {
+						method: 'GET',
+						url: `https://trmnl.com/api/plugin_settings/${pluginSettingId}/merge_variables`,
+						json: true,
+					},
+				},
+			]);
+		}
+	});
+
+	it('preserves complete diagnostic responses and pairs one output with each input', async () => {
+		for (const [operation, fixture] of [
+			['getHealthAndLogs', 'account-plugin-setting-logs.json'],
+			['getMergeVariables', 'account-plugin-setting-merge-variables.json'],
+		]) {
+			const { result } = await executeWith({
+				parameters: { resource: 'pluginSetting', operation, pluginSettingId: 31001 },
+				inputItems: [{ json: {} }, { json: {} }],
+				httpResponse: loadFixture(fixture),
+			});
+			assert.deepEqual(result, [
+				[0, 1].map((item) => ({ json: loadFixture(fixture), pairedItem: { item } })),
+			]);
+		}
+	});
+
+	it('keeps health when logs are empty or unavailable', async () => {
+		for (const logs_status of ['available', 'unavailable']) {
+			const expected = {
+				data: { health: { state: 'active', last_refresh: null }, logs_status, logs: [] },
+			};
+			const { result } = await executeWith({
+				parameters: {
+					resource: 'pluginSetting',
+					operation: 'getHealthAndLogs',
+					pluginSettingId: 31001,
+				},
+				httpResponse: structuredClone(expected),
+			});
+			assert.deepEqual(result, [[{ json: expected, pairedItem: { item: 0 } }]]);
+		}
+	});
+
+	it('keeps a null strategy and list-shaped variables without optional fields', async () => {
+		const expected = { data: { strategy: null, variables: [], schema: [], global_variables: {} } };
+		const { result } = await executeWith({
+			parameters: {
+				resource: 'pluginSetting',
+				operation: 'getMergeVariables',
+				pluginSettingId: 31001,
+			},
+			httpResponse: structuredClone(expected),
+		});
+		assert.deepEqual(result, [[{ json: expected, pairedItem: { item: 0 } }]]);
+	});
+
+	it('rejects invalid Plugin Setting ID expressions before any Account API request', async () => {
+		for (const operation of ['getHealthAndLogs', 'getMergeVariables', 'getData', 'updateData']) {
+			for (const pluginSettingId of [
+				undefined,
+				null,
+				true,
+				false,
+				[31001],
+				{},
+				-12,
+				'-12',
+				0,
+				1.5,
+				Number.NaN,
+				Infinity,
+				Number.MAX_SAFE_INTEGER + 1,
+				'  ',
+			]) {
+				const { context, requests } = createExecuteContext({
+					parameters: { ...updateDataParameters(), operation, pluginSettingId },
+				});
+				await assert.rejects(
+					new Trmnl().execute.call(context),
+					/Plugin Setting ID must be a positive integer/,
+				);
+				assert.equal(requests.length, 0);
+			}
+		}
+	});
+
+	it('rejects invalid log filters before HTTP without exposing their values', async () => {
+		for (const invalid of [
+			{ logLevel: 'private-value' },
+			{ logLimit: 0 },
+			{ logLimit: 51 },
+			{ logLimit: 1.5 },
+			{ logLimit: true },
+		]) {
+			const { context, requests } = createExecuteContext({
+				parameters: {
+					resource: 'pluginSetting',
+					operation: 'getHealthAndLogs',
+					pluginSettingId: '31001',
+					...invalid,
+				},
+			});
+			await assert.rejects(new Trmnl().execute.call(context), (error) => {
+				assert.equal(error.name, 'NodeOperationError');
+				assert.equal(error.context.itemIndex, 0);
+				assert.match(error.message, /Log (Level|Limit)/);
+				assert.doesNotMatch(error.message, /private-value/);
+				return true;
+			});
+			assert.equal(requests.length, 0);
+		}
+	});
+
 	it('updates Plugin Setting data by numeric ID or UUID with the exact Account API body', async () => {
 		const httpResponse = loadFixture('account-plugin-setting-data-update.json');
 		const numeric = await executeWith({
@@ -662,6 +850,12 @@ describe('TRMNL node execution', () => {
 			{ resource: 'pluginSetting', operation: 'list', pluginId: 'weather' },
 			{ resource: 'pluginSetting', operation: 'getDetails', pluginSettingUuid: '../details' },
 			{ resource: 'pluginSetting', operation: 'getData', pluginSettingId: '0' },
+			{
+				resource: 'pluginSetting',
+				operation: 'getHealthAndLogs',
+				pluginSettingId: '31001?limit=1',
+			},
+			{ resource: 'pluginSetting', operation: 'getMergeVariables', pluginSettingId: '../data' },
 			updateDataParameters({ pluginSettingId: '../data' }),
 			{
 				resource: 'pluginSetting',

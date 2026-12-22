@@ -43,7 +43,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Update Sleep Mode |
 | TRMNL | Playlist Item | List, Set Visibility |
-| TRMNL | Plugin Setting | List, Get Details, Get Data, Update Data, Read Markup, Write Markup |
+| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Data, Update Data, Read Markup, Write Markup |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -84,6 +84,34 @@ the test accepts the key and reports that it could not verify writes.
 Other HTTP 403 responses fail the test. Check the key's permissions and resource restrictions.
 
 If the key is an expression, n8n evaluates it separately for each input item.
+
+## Diagnose a plugin
+
+Select **Plugin Setting** and a scoped **TRMNL Account API** key (`trmnl_`)
+with `read` access to the selected setting. If a legacy `user_` key passes
+the credential test but diagnostics return HTTP 403, use a scoped key.
+Enter the Plugin Setting ID or UUID. After **Plugin Setting → List**, use
+`{{ $json.id }}` to check each returned setting. Each diagnostic operation
+returns one item per input. Neither operation starts a refresh.
+
+- **Get Health & Logs** returns `data.health`, `data.logs_status`, and
+  `data.logs`. Select one exact log level or keep **All**. The default limit
+  is 20 entries. You can request 1 to 50. If the list is empty, check
+  `data.logs_status`. The value `unavailable` means TRMNL could not read the logs.
+  You can still check `data.health.state` and `data.health.last_refresh`.
+- **Get Merge Variables** shows what a Liquid template can use. Inspect
+  `data.variables`, `data.schema`, `data.strategy`, and `data.global_variables`.
+  [TRMNL](https://docs.trmnl.com/go/private-api/plugin-data) returns a count
+  and two samples for lists with more than three entries. Do not use this
+  preview as a backup or send it directly to **Update Data**.
+
+For current native plugin data, use **Get Data**. Private and global plugins
+return HTTP 422 for this operation. For stored Webhook Private Plugin content,
+use **Private Plugin → Get Content** with the Private Plugin credential.
+
+Logs and variables can contain private information. TRMNL can also return
+input before a transform and sensor readings. Check n8n execution retention
+before you run diagnostics. Do not pin or share sensitive output.
 
 ## Render Liquid markup
 

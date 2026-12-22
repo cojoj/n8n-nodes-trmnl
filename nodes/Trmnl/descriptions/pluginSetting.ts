@@ -15,7 +15,8 @@ export const pluginSettingProperties: INodeProperties[] = [
 			{
 				name: 'Get Data',
 				value: 'getData',
-				description: 'Get the current data returned for a plugin setting',
+				description:
+					'Get current data for a native plugin. For private plugins, use Get Merge Variables.',
 				action: 'Get plugin setting data',
 			},
 			{
@@ -23,6 +24,18 @@ export const pluginSettingProperties: INodeProperties[] = [
 				value: 'getDetails',
 				description: 'Get plugin setting details and available markup sizes',
 				action: 'Get plugin setting details',
+			},
+			{
+				name: 'Get Health & Logs',
+				value: 'getHealthAndLogs',
+				description: 'Get the refresh status and recent logs for a plugin setting',
+				action: 'Get plugin setting health and logs',
+			},
+			{
+				name: 'Get Merge Variables',
+				value: 'getMergeVariables',
+				description: 'Inspect the variables and types available to the Liquid template',
+				action: 'Get plugin setting merge variables',
 			},
 			{
 				name: 'List',
@@ -91,10 +104,64 @@ export const pluginSettingProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['pluginSetting'],
-				operation: ['getData', 'updateData'],
+				operation: ['getData', 'getHealthAndLogs', 'getMergeVariables', 'updateData'],
 			},
 		},
 		description: 'Numeric Plugin Setting ID or UUID, which can be supplied with an n8n expression',
+	},
+	{
+		displayName: 'Log Level',
+		name: 'logLevel',
+		type: 'options',
+		options: [
+			{ name: 'All', value: 'all' },
+			{ name: 'Debug', value: 'debug' },
+			{ name: 'Error', value: 'error' },
+			{ name: 'Info', value: 'info' },
+			{ name: 'Warn', value: 'warn' },
+		],
+		default: 'all',
+		displayOptions: {
+			show: {
+				resource: ['pluginSetting'],
+				operation: ['getHealthAndLogs'],
+			},
+		},
+		description: 'Return all log levels or only entries at the selected level',
+	},
+	{
+		displayName: 'Log Limit',
+		name: 'logLimit',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 50, numberPrecision: 0 },
+		default: 20,
+		displayOptions: {
+			show: {
+				resource: ['pluginSetting'],
+				operation: ['getHealthAndLogs'],
+			},
+		},
+		description: 'Maximum number of recent log entries to return',
+	},
+	{
+		displayName:
+			'This read-only operation can return private log messages. Check data.logs_status if data.logs is empty.',
+		name: 'pluginSettingLogsNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: {
+			show: { resource: ['pluginSetting'], operation: ['getHealthAndLogs'] },
+		},
+	},
+	{
+		displayName:
+			'This read-only preview can contain private data. TRMNL returns a count and two samples for lists with more than three entries. Do not use this output as a backup.',
+		name: 'pluginSettingVariablesNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: {
+			show: { resource: ['pluginSetting'], operation: ['getMergeVariables'] },
+		},
 	},
 	{
 		displayName: 'Specify Merge Variables',

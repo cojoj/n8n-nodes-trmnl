@@ -8,6 +8,8 @@ import { listPlaylistItems, setPlaylistItemVisibility } from './actions/playlist
 import {
 	getPluginSettingData,
 	getPluginSettingDetails,
+	getPluginSettingHealthAndLogs,
+	getPluginSettingMergeVariables,
 	listPluginSettings,
 	readPluginSettingMarkup,
 	updatePluginSettingData,
@@ -57,6 +59,14 @@ export async function routeTrmnlOperation(
 
 	if (resource === 'pluginSetting' && operation === 'getData') {
 		return [await getPluginSettingData.call(this, itemIndex)];
+	}
+
+	if (resource === 'pluginSetting' && operation === 'getHealthAndLogs') {
+		return [await getPluginSettingHealthAndLogs.call(this, itemIndex)];
+	}
+
+	if (resource === 'pluginSetting' && operation === 'getMergeVariables') {
+		return [await getPluginSettingMergeVariables.call(this, itemIndex)];
 	}
 
 	if (resource === 'pluginSetting' && operation === 'updateData') {

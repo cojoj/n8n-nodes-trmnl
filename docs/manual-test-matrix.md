@@ -95,6 +95,8 @@ Do not send requests to cause a 429 response.
 | MT-18 | Plugin Setting → Get Data by supported identifier | The node keeps data without a fixed schema. A 401, 404, or 422 error does not contain credentials. Do not change state to cause an error. |
 | MT-20 | Plugin Setting → Read Markup | The literal content is the same as the editor content. Save a protected, complete backup outside the repository before MT-21. |
 | MT-22 | Playlist Item → List | One item for each returned playlist item. The node keeps all fields. Hosted state does not change. |
+| MT-26 | Plugin Setting → Get Health & Logs | Check the default request and an exact level with a limit of 1. Each input returns one item with health and log availability. If no logs match, the item still contains health. |
+| MT-27 | Plugin Setting → Get Merge Variables on a private plugin | Check the strategy, variables, schema, and global variables. Get Data on the same setting returns HTTP 422 and points to Get Merge Variables. Do not save private output or use the preview to restore data. |
 
 ## Saved workflows and credentials
 

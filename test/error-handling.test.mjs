@@ -180,6 +180,82 @@ describe('TRMNL API error handling', () => {
 		}
 	});
 
+	it('explains scoped and legacy keys for diagnostic 403 errors without exposing the response', async () => {
+		for (const operation of ['getHealthAndLogs', 'getMergeVariables']) {
+			const { error } = await captureApiError({
+				parameters: { resource: 'pluginSetting', operation, pluginSettingId: '31001' },
+				httpError: { response: { status: 403, data: { error: 'private-marker' } } },
+			});
+			assert.equal(error.httpCode, '403');
+			assert.match(error.message, /scoped trmnl_ key.*read access.*Legacy user_/);
+			assert.doesNotMatch(JSON.stringify(error), /private-marker/);
+		}
+	});
+
+	it('rejects invalid diagnostic responses without retaining upstream data or inventing a status', async () => {
+		const validLogs = loadFixture('account-plugin-setting-logs.json').data;
+		const validVariables = loadFixture('account-plugin-setting-merge-variables.json').data;
+		const malformed = {
+			getHealthAndLogs: [
+				{ ...validLogs, health: null },
+				{ ...validLogs, health: { state: ' ' } },
+				{ ...validLogs, logs_status: 'unknown' },
+				{ ...validLogs, logs: 'private-marker' },
+				{ ...validLogs, logs: [null] },
+			],
+			getMergeVariables: [
+				{ ...validVariables, strategy: 42 },
+				{ ...validVariables, variables: 'private-marker' },
+				{ ...validVariables, schema: null },
+				{ ...validVariables, global_variables: [] },
+				{ variables: {} },
+			],
+		};
+		for (const [operation, invalidData] of Object.entries(malformed)) {
+			const responses = [
+				null,
+				'<html>private-marker</html>',
+				[],
+				{},
+				{ error: 'private-marker' },
+				{ data: null },
+				...invalidData.map((data) => ({ data, detail: 'private-marker' })),
+			];
+			for (const httpResponse of responses) {
+				const { error } = await captureApiError({
+					parameters: { resource: 'pluginSetting', operation, pluginSettingId: '31001' },
+					httpResponse,
+					errorOnRequest: 0,
+				});
+				assert.equal(error.httpCode, null);
+				assert.match(error.message, /invalid response while getting Plugin Setting/);
+				assert.doesNotMatch(JSON.stringify(error), /private-marker/);
+			}
+		}
+	});
+
+	it('keeps safe per-item diagnostic context on malformed responses with Continue On Fail', async () => {
+		for (const operation of ['getHealthAndLogs', 'getMergeVariables']) {
+			const { context } = createErrorContext({
+				parameters: { resource: 'pluginSetting', operation, pluginSettingId: '31001' },
+				httpResponse: { error: 'private-marker' },
+				errorOnRequest: 0,
+				continueOnFail: true,
+				inputCount: 2,
+			});
+			const [items] = await new Trmnl().execute.call(context);
+			assert.deepEqual(
+				items.map((item) => item.pairedItem),
+				[{ item: 0 }, { item: 1 }],
+			);
+			for (const { json } of items) {
+				assert.deepEqual(json, { error: json.error, resource: 'pluginSetting', operation });
+				assert.match(json.error, /invalid response/);
+				assert.doesNotMatch(json.error, /private-marker|31001/);
+			}
+		}
+	});
+
 	it('identifies safe target context and preserves 404 status', async () => {
 		const { error } = await captureApiError({
 			parameters: { resource: 'device', operation: 'get', deviceId: '101001' },
@@ -212,7 +288,7 @@ describe('TRMNL API error handling', () => {
 					operation: 'getData',
 					pluginSettingId: '31001',
 				},
-				message: /no data available for this Plugin Setting/,
+				message: /native plugin.*Get Merge Variables.*Private Plugin → Get Content/,
 			},
 			{
 				parameters: updateDataParameters(),

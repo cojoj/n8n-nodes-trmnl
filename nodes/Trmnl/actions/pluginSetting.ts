@@ -43,22 +43,55 @@ function getMarkupSize(executeFunctions: IExecuteFunctions, itemIndex: number): 
 }
 
 function getPluginSettingId(executeFunctions: IExecuteFunctions, itemIndex: number): string {
-	const value = String(executeFunctions.getNodeParameter('pluginSettingId', itemIndex)).trim();
-
-	const isNumeric = /^\d+$/.test(value);
-
-	if (
-		(isNumeric && !validatePositiveInteger(value)) ||
-		(!isNumeric && !PLUGIN_SETTING_UUID_PATTERN.test(value))
-	) {
-		throw new NodeOperationError(
-			executeFunctions.getNode(),
-			'Plugin Setting ID must be a positive integer or a UUID containing only letters, numbers, underscores, or hyphens.',
-			{ itemIndex },
-		);
+	const raw = executeFunctions.getNodeParameter('pluginSettingId', itemIndex);
+	if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) {
+		return String(raw);
+	}
+	if (typeof raw === 'string') {
+		const value = raw.trim();
+		// A minus sign is legal in UUIDs, but a negative ID is not a UUID.
+		if (
+			/^-?\d+$/.test(value)
+				? validatePositiveInteger(value)
+				: PLUGIN_SETTING_UUID_PATTERN.test(value)
+		) {
+			return value;
+		}
 	}
 
-	return value;
+	throw new NodeOperationError(
+		executeFunctions.getNode(),
+		'Plugin Setting ID must be a positive integer or a UUID containing only letters, numbers, underscores, or hyphens.',
+		{ itemIndex },
+	);
+}
+
+function isObject(value: unknown): value is IDataObject {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isHealthAndLogsResponse(response: unknown): boolean {
+	if (!isObject(response) || !isObject(response.data)) return false;
+	const { health, logs_status: status, logs } = response.data;
+	return (
+		isObject(health) &&
+		typeof health.state === 'string' &&
+		health.state.trim().length > 0 &&
+		(status === 'available' || status === 'unavailable') &&
+		Array.isArray(logs) &&
+		logs.every(isObject)
+	);
+}
+
+function isMergeVariablesResponse(response: unknown): boolean {
+	if (!isObject(response) || !isObject(response.data)) return false;
+	const { strategy, variables, schema, global_variables: globals } = response.data;
+	return (
+		(strategy === null || typeof strategy === 'string') &&
+		(isObject(variables) || Array.isArray(variables)) &&
+		(isObject(schema) || Array.isArray(schema)) &&
+		isObject(globals)
+	);
 }
 
 function extractMarkupContent(response: unknown): string | undefined {
@@ -175,6 +208,71 @@ export async function getPluginSettingData(
 			resource: 'pluginSetting',
 			target: 'Plugin Setting data',
 		},
+	);
+
+	return normalizeResponse(response);
+}
+
+export async function getPluginSettingHealthAndLogs(
+	this: IExecuteFunctions,
+	itemIndex: number,
+): Promise<IDataObject> {
+	const pluginSettingId = getPluginSettingId(this, itemIndex);
+	const level = this.getNodeParameter('logLevel', itemIndex, 'all');
+	const limit = this.getNodeParameter('logLimit', itemIndex, 20);
+
+	if (typeof level !== 'string' || !['all', 'debug', 'info', 'warn', 'error'].includes(level)) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Log Level must be All, Debug, Info, Warn, or Error.',
+			{ itemIndex },
+		);
+	}
+	if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+		throw new NodeOperationError(this.getNode(), 'Log Limit must be an integer from 1 to 50.', {
+			itemIndex,
+		});
+	}
+
+	const response = await trmnlAccountApiRequest.call(
+		this,
+		{
+			method: 'GET',
+			url: `/api/plugin_settings/${encodeURIComponent(pluginSettingId)}/logs`,
+			qs: level === 'all' ? { limit } : { level, limit },
+		},
+		{
+			itemIndex,
+			operation: 'getHealthAndLogs',
+			operationLabel: 'getting Plugin Setting health and logs',
+			resource: 'pluginSetting',
+			target: 'Plugin Setting',
+		},
+		isHealthAndLogsResponse,
+	);
+
+	return normalizeResponse(response);
+}
+
+export async function getPluginSettingMergeVariables(
+	this: IExecuteFunctions,
+	itemIndex: number,
+): Promise<IDataObject> {
+	const pluginSettingId = getPluginSettingId(this, itemIndex);
+	const response = await trmnlAccountApiRequest.call(
+		this,
+		{
+			method: 'GET',
+			url: `/api/plugin_settings/${encodeURIComponent(pluginSettingId)}/merge_variables`,
+		},
+		{
+			itemIndex,
+			operation: 'getMergeVariables',
+			operationLabel: 'getting Plugin Setting merge variables',
+			resource: 'pluginSetting',
+			target: 'Plugin Setting',
+		},
+		isMergeVariablesResponse,
 	);
 
 	return normalizeResponse(response);
