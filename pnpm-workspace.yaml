@@ -10,13 +10,6 @@ allowBuilds:
 # Keep a shorter cooling-off period for fast-moving n8n releases.
 minimumReleaseAge: 360
 
-# Temporary exception for repository-controlled development glob patterns.
-# Recheck when tooling changes; remove when a compatible fix is available.
-# Scope and rationale: CONTRIBUTING.md, Open upstream advisories.
-audit:
-  ignore:
-    - GHSA-vfj7-8cjw-p6xm
-
 overrides:
   'axios@>=1.0.0 <1.20.0': ^1.20.0
   'brace-expansion@<1.1.21': ^1.1.21
