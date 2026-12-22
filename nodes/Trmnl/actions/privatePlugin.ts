@@ -7,14 +7,14 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 
 import {
-	DEFAULT_PAYLOAD_LIMIT_BYTES,
 	DEFAULT_STREAM_LIMIT,
-	TRMNL_PLUS_PAYLOAD_LIMIT_BYTES,
 	assignmentsToJsonObject,
 	buildPrivatePluginPayload,
 	getJsonSizeBytes,
+	hasSavedJson,
 	normalizePrivatePluginEndpoint,
 	parseJsonObject,
+	resolveWebhookLimit,
 } from '../helpers/payload';
 import { trmnlPrivatePluginApiRequest } from '../transport';
 import { normalizeResponse, unwrapValidationResult } from '../utils';
@@ -36,13 +36,14 @@ export async function setPrivatePluginContent(
 		this,
 		itemIndex,
 	);
-	const nodeParameters = this.getNode().parameters;
-	const mergeVariablesMode = Object.prototype.hasOwnProperty.call(
-		nodeParameters,
+	const node = this.getNode();
+	const mode = this.getNodeParameter(
 		'mergeVariablesMode',
-	)
-		? (this.getNodeParameter('mergeVariablesMode', itemIndex) as string)
-		: 'json';
+		itemIndex,
+		node.typeVersion >= 1.3 ? 'auto' : 'json',
+	);
+	const mergeVariablesMode =
+		mode === 'auto' ? (hasSavedJson(node.parameters.mergeVariables) ? 'json' : 'fields') : mode;
 	const mergeVariables = unwrapValidationResult(
 		mergeVariablesMode === 'fields'
 			? assignmentsToJsonObject(
@@ -52,23 +53,20 @@ export async function setPrivatePluginContent(
 		this,
 		itemIndex,
 	);
-	const options = {
-		...(this.getNodeParameter('options', itemIndex, {}) as IDataObject),
+	// Reading the entire collection evaluates even overridden expressions.
+	// Choose the path from the raw controls before resolving this item's value.
+	const { mergeStrategy = 'replace', streamLimit = DEFAULT_STREAM_LIMIT } = node.parameters;
+	const strategyPath = mergeStrategy === 'replace' ? 'options.mergeStrategy' : 'mergeStrategy';
+	const options: IDataObject = {
+		mergeStrategy: this.getNodeParameter(strategyPath, itemIndex, 'replace') as string,
 	};
-	// Workflows created before these controls became top-level fields stored them in Options.
-	if (Object.prototype.hasOwnProperty.call(nodeParameters, 'mergeStrategy')) {
-		const mergeStrategy = this.getNodeParameter('mergeStrategy', itemIndex) as string;
-		options.mergeStrategy = mergeStrategy;
-
-		if (mergeStrategy === 'stream') {
-			options.streamLimit = this.getNodeParameter(
-				'streamLimit',
-				itemIndex,
-				DEFAULT_STREAM_LIMIT,
-			) as number;
-		} else {
-			delete options.streamLimit;
-		}
+	if (options.mergeStrategy === 'stream') {
+		const limitPath = streamLimit === DEFAULT_STREAM_LIMIT ? 'options.streamLimit' : 'streamLimit';
+		options.streamLimit = this.getNodeParameter(
+			limitPath,
+			itemIndex,
+			DEFAULT_STREAM_LIMIT,
+		) as number;
 	}
 	const body = unwrapValidationResult(
 		buildPrivatePluginPayload(mergeVariables, options),
@@ -76,33 +74,26 @@ export async function setPrivatePluginContent(
 		itemIndex,
 	);
 
-	const payloadSizeBytes = getJsonSizeBytes(body);
-	const legacyPayloadLimitBytes = options.payloadLimitBytes;
-	let payloadLimitBytes: number;
-
-	if (legacyPayloadLimitBytes !== undefined) {
-		// Preserve custom limits stored by workflows created before the plan selector existed.
-		payloadLimitBytes = Number(legacyPayloadLimitBytes);
-		if (!Number.isSafeInteger(payloadLimitBytes) || payloadLimitBytes < 1) {
-			throw new NodeOperationError(
-				this.getNode(),
-				'Payload Limit Bytes must be a positive safe integer.',
-				{ itemIndex },
-			);
-		}
-	} else {
-		payloadLimitBytes = Number(options.payloadLimit ?? DEFAULT_PAYLOAD_LIMIT_BYTES);
-		if (
-			payloadLimitBytes !== DEFAULT_PAYLOAD_LIMIT_BYTES &&
-			payloadLimitBytes !== TRMNL_PLUS_PAYLOAD_LIMIT_BYTES
-		) {
-			throw new NodeOperationError(
-				this.getNode(),
-				'Payload Limit must be Regular (2 KB) or TRMNL+ (5 KB).',
-				{ itemIndex },
-			);
-		}
+	const savedOptions = node.parameters.options as IDataObject | undefined;
+	if (savedOptions?.payloadLimitBytes !== undefined) {
+		options.payloadLimitBytes = this.getNodeParameter(
+			'options.payloadLimitBytes',
+			itemIndex,
+		) as number;
 	}
+	if (options.payloadLimitBytes === undefined) {
+		options.payloadLimit = this.getNodeParameter('options.payloadLimit', itemIndex, 'regular') as
+			string | number;
+	}
+	const legacy = node.typeVersion < 1.3;
+	const payloadLimitBytes = unwrapValidationResult(
+		resolveWebhookLimit(options, legacy),
+		this,
+		itemIndex,
+	);
+	// A saved custom cap always refers to the entire request, including after an upgrade.
+	const measureRequest = legacy || options.payloadLimitBytes !== undefined;
+	const payloadSizeBytes = getJsonSizeBytes(measureRequest ? body : mergeVariables);
 
 	if (payloadSizeBytes > payloadLimitBytes) {
 		throw new NodeOperationError(

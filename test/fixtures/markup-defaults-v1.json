@@ -1,0 +1,7 @@
+{
+	"typeVersion": 1,
+	"parameters": {
+		"resource": "markup",
+		"markup": "<div>Static</div>"
+	}
+}

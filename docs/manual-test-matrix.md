@@ -43,12 +43,12 @@ different result.
 | MT-02 | Get Content after MT-01 | Returned content matches stored variables. The operation does not create a new render or device update. |
 | MT-03 | Invalid JSON such as `{"title":}` | n8n blocks it or reports valid-JSON failure before an HTTP request. |
 | MT-04 | Non-object JSON such as `[]` | Local object validation fails before an HTTP request. |
-| MT-05 | Payload larger than the selected Regular (2 KB) or TRMNL+ (5 KB) limit | Local byte-size validation fails. Activity and hosted state do not change. |
+| MT-05 | With action v1.3, send merge variables at the selected Regular (5 KB) or TRMNL+ (10 KB) limit, then one byte above it. Use a disposable Webhook plugin. | Check the stored value at the limit. The wrapper is excluded. One byte over the limit fails locally. Verify that saved nodes through v1.2 still check the full request at 2 KB or 5 KB. |
 | MT-06 | Replace, then Deep Merge, then Get Content | Updated nested values change. Untouched nested and top-level values do not change. |
 | MT-07 | Replace, then two Stream updates with a limit | Stored arrays append and trim to the configured limit. Each update sends all stored top-level keys. |
 | MT-08 | Safe 404 or API failure that occurs naturally, with and without On Error → Continue | Normal mode fails without success output. Continue mode exposes only redacted resource, operation, status, and optional Retry-After context. |
 | MT-09 | Credential tests for a full Webhook URL, UUID, malformed value, and nonexistent UUID | The production URL and UUID pass read-only tests. Failures for malformed and nonexistent values hide the endpoint and identifier. |
-| MT-10 | Markup Render with `Markup Source: Define Below` and `Variables Source: Input Data`, then `Markup Source: From Input Field`, then explicit JSON variables | By default, v1.2 uses the JSON from each input item. The selected top-level field supplies the Liquid template. n8n does not evaluate its Liquid syntax. Each mode returns the correct `rendered` string and the complete response. A missing or non-string template field causes a local error. No credential is necessary. The operation does not change hosted plugin state. The node sends the markup and variables to TRMNL. |
+| MT-10 | With a read-capable Account API key, test Markup Render with `Markup Source: Define Below` and `Variables Source: Input Data`, then `Markup Source: From Input Field`, then explicit JSON variables | Node v1.2 uses the input item by default. On v1.3, select Input Data to send the full item. The selected top-level field supplies the Liquid template. n8n does not evaluate its Liquid syntax. Each mode returns the correct `rendered` string and the complete response. A missing or non-string template field causes a local error. Node v1.3 requires the Account API credential. Retest a saved v1.2 node with Authentication set to Account API. An anonymous request on a legacy node must give a safe migration message on HTTP 401. The operation does not change hosted plugin state. The node sends the markup and variables to TRMNL. |
 | MT-11 | Activity, preview, and physical device after the last clean Replace | n8n output, Activity, and preview correlate to one marker. The physical device shows the same marker only after its pull/check-in. |
 
 TRMNL documents small payload and request-rate limits. Do not retry quickly.
@@ -88,13 +88,44 @@ Do not send requests to cause a 429 response.
 <!-- prettier-ignore -->
 | ID | Scenario | Required result |
 | --- | --- | --- |
-| MT-14 | Device → List | One item for each returned device. Hosted state does not change. |
+| MT-14 | Test a read-capable Account API key without profile access, then run Device → List | The credential test succeeds. One item for each returned device. Hosted state does not change. |
 | MT-15 | Device → Get with an ID from MT-14 | One device item with the specified ID. Hosted state does not change. |
 | MT-16 | Plugin Setting → List, with and without a documented filter | The node keeps all returned fields. It sends the filter only when you supply a filter. Do not claim that the response is a complete inventory. |
 | MT-17 | Plugin Setting → Get Details | The node keeps all detail fields and does not record production identifiers. Hosted state does not change. |
 | MT-18 | Plugin Setting → Get Data by supported identifier | The node keeps data without a fixed schema. A 401, 404, or 422 error does not contain credentials. Do not change state to cause an error. |
 | MT-20 | Plugin Setting → Read Markup | The literal content is the same as the editor content. Save a protected, complete backup outside the repository before MT-21. |
 | MT-22 | Playlist Item → List | One item for each returned playlist item. The node keeps all fields. Hosted state does not change. |
+
+## Saved workflows and credentials
+
+- Load a v1 workflow with nested Deep Merge, then one with Stream and a
+  saved stream limit. Save and reopen each. Check the outgoing request with
+  a mock transport. A saved 50-byte cap must block a larger request.
+- Change only the version of a saved v1 node to v1.3. Use a Set Content
+  node and a Render node with JSON and no saved source selection. Save and
+  reopen each node. Verify that only the saved variables reach the mock
+  transport. Select Using JSON and check that you can edit the old data.
+- Upgrade a Render node that has no saved variables or source selection
+  to v1.3. Check that the node requests a source and sends no HTTP request.
+  Select Input Data and verify that the mock transport receives the input
+  item. Select Using JSON with `{}` and verify that it receives no variables.
+- Combine Deep Merge with legacy Replace. Check that the request uses Deep
+  Merge. Combine a stream limit of 2 with a legacy limit of 17. Check that
+  the request uses 2. Use expressions in the main controls that return
+  Replace and a stream limit of 10. Verify that a legacy Stream strategy
+  cannot change Replace. For a Stream item, verify that the request uses 10.
+- Use a reference to a deleted node in Legacy Merge Strategy with Deep
+  Merge selected. Repeat with a reference in Legacy Stream Limit and a
+  main Stream Limit of 2. Verify one correct request in each case. Restore
+  the main default and verify that the active reference fails before HTTP.
+- Upgrade a v1.2 node with each saved plan to v1.3. Check that 2048 selects
+  Regular and 5120 selects TRMNL+. Save and reopen the node.
+- Use two synthetic keys in a credential expression with a mock transport.
+  Check that each item uses its own key for Render and for a write. Do not
+  record the headers.
+- Check that an explicit missing read capability returns a limited success
+  message. A generic HTTP 403 or HTTP 401 must fail. An error that also
+  reports an invalid or expired key must fail. Do not send a write.
 
 ## Account API Writes and Restoration
 

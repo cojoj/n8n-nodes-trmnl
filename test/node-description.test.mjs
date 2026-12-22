@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 import { Trmnl } from '../dist/nodes/Trmnl/Trmnl.node.js';
+
+const { NodeHelpers } = createRequire(import.meta.url)('n8n-workflow');
 
 describe('TRMNL node description', () => {
 	it('provides icons and a human-facing resource subtitle', () => {
@@ -15,7 +18,7 @@ describe('TRMNL node description', () => {
 			assert.match(subtitle, new RegExp(`\\b${label}\\b`));
 		}
 		assert.doesNotMatch(subtitle, /operation.*resource|resource.*operation/);
-		assert.deepEqual(version, [1, 1.1, 1.2]);
+		assert.deepEqual(version, [1, 1.1, 1.2, 1.3]);
 	});
 
 	it('requires Account API credentials for Device, Playlist Item, and Plugin Setting operations', () => {
@@ -28,8 +31,9 @@ describe('TRMNL node description', () => {
 		assert.equal(accountCredential.required, true);
 		assert.deepEqual(accountCredential.displayOptions, {
 			show: {
-				resource: ['device', 'playlistItem', 'pluginSetting'],
+				resource: ['device', 'markup', 'playlistItem', 'pluginSetting'],
 			},
+			hide: { markupAuthentication: ['none'] },
 		});
 
 		const resource = properties.find((property) => property.name === 'resource');
@@ -246,32 +250,37 @@ describe('TRMNL node description', () => {
 				mergeStrategy: ['stream'],
 			},
 		});
+	});
 
-		const options = properties.find((property) => property.name === 'options');
-		assert.ok(options && 'options' in options && options.options);
-		assert.deepEqual(
-			options.options.map((option) => option.name),
-			['payloadLimit'],
+	it('offers the current webhook limits for v1.3 and keeps the original choices on saved nodes', () => {
+		const { properties } = new Trmnl().description;
+		const choices = properties.filter(
+			(property) =>
+				property.name === 'options' &&
+				property.displayOptions.show.resource.includes('privatePlugin'),
 		);
-		const payloadLimit = options.options[0];
-		assert.equal(payloadLimit.type, 'options');
-		assert.equal(payloadLimit.default, 2048);
-		assert.deepEqual(
-			payloadLimit.options.map((option) => ({ name: option.name, value: option.value })),
-			[
-				{ name: 'Regular (2 KB)', value: 2048 },
-				{ name: 'TRMNL+ (5 KB)', value: 5120 },
-			],
-		);
-		assert.match(payloadLimit.description, /Validation happens locally/);
-		assert.match(payloadLimit.description, /does not change the server-side limit/);
+		assert.equal(choices.length, 2);
+		for (const [index, versions, regular, plus] of [
+			[0, [1, 1.1, 1.2], 2048, 5120],
+			[1, [1.3], 5120, 10240],
+		]) {
+			const group = choices[index];
+			assert.deepEqual(group.displayOptions.show['@version'], versions);
+			const limit = group.options.find((o) => o.name === 'payloadLimit');
+			assert.equal(limit.type, 'options');
+			assert.equal(limit.default, index === 0 ? regular : 'regular');
+			assert.deepEqual(limit.options, [
+				{ name: `Regular (${regular / 1024} KB)`, value: index === 0 ? regular : 'regular' },
+				{ name: `TRMNL+ (${plus / 1024} KB)`, value: index === 0 ? plus : 'plus' },
+			]);
+		}
 	});
 
 	it('offers native fields and JSON merge variable modes', () => {
 		const { properties, version } = new Trmnl().description;
 		const modes = properties.filter((property) => property.name === 'mergeVariablesMode');
-		assert.deepEqual(version, [1, 1.1, 1.2]);
-		assert.equal(modes.length, 3);
+		assert.deepEqual(version, [1, 1.1, 1.2, 1.3]);
+		assert.equal(modes.length, 4);
 		assert.deepEqual(
 			modes.map((mode) => ({
 				default: mode.default,
@@ -281,29 +290,103 @@ describe('TRMNL node description', () => {
 				{ default: 'json', version: [1] },
 				{ default: 'fields', version: [1.1] },
 				{ default: 'fields', version: [1.2] },
+				{ default: 'auto', version: [1.3] },
 			],
 		);
 		for (const mode of modes) {
 			assert.ok('options' in mode && mode.options);
 			assert.deepEqual(
 				mode.options.map((option) => option.value),
-				['fields', 'json'],
+				mode.default === 'auto' ? ['auto', 'fields', 'json'] : ['fields', 'json'],
 			);
 		}
 
 		const assignments = properties.find((property) => property.name === 'mergeVariableAssignments');
 		assert.ok(assignments);
 		assert.equal(assignments.type, 'assignmentCollection');
-		assert.deepEqual(assignments.displayOptions?.show?.mergeVariablesMode, ['fields']);
+		assert.deepEqual(assignments.displayOptions?.show?.mergeVariablesMode, ['fields', 'auto']);
 
 		const json = properties.find((property) => property.name === 'mergeVariables');
 		assert.ok(json);
-		assert.deepEqual(json.displayOptions?.hide?.mergeVariablesMode, ['fields']);
+		assert.deepEqual(json.displayOptions?.hide?.mergeVariablesMode, ['fields', 'auto']);
 		assert.equal(json.default, '');
 		assert.equal(json.placeholder, undefined);
 	});
 
-	it('keeps Liquid markup literal and defaults new workflows to Input Data', () => {
+	it('shows a saved JSON notice only when Automatic uses a saved value', () => {
+		const description = new Trmnl().description;
+		for (const [resource, field, mode] of [
+			['privatePlugin', 'mergeVariables', 'mergeVariablesMode'],
+			['markup', 'variables', 'variablesMode'],
+		]) {
+			for (const [params, visible] of [
+				[{}, false],
+				[{ [field]: '{"name":"old"}' }, true],
+				[{ [field]: '={{ $json.variables }}' }, true],
+				[{ [field]: '{"name":"old"}', [mode]: 'json' }, false],
+			]) {
+				const node = { typeVersion: 1.3, parameters: { resource, ...params } };
+				const values = NodeHelpers.getNodeParameters(
+					description.properties,
+					node.parameters,
+					true,
+					false,
+					node,
+					description,
+				);
+				assert.equal(Object.hasOwn(values, field + 'SavedNotice'), visible);
+				assert.equal(
+					Object.hasOwn(values, 'markupSourceRequiredNotice'),
+					resource === 'markup' && !params[field] && !params[mode],
+				);
+				if (visible) {
+					assert.equal(values.mergeVariableAssignments, undefined);
+					const edited = NodeHelpers.getNodeParameters(
+						description.properties,
+						{ ...values, [mode]: 'json' },
+						true,
+						false,
+						node,
+						description,
+					);
+					assert.equal(edited[field], params[field]);
+				}
+			}
+		}
+	});
+
+	it('requires the Account API for v1.3 Render and only on explicit selection in older nodes', () => {
+		const description = new Trmnl().description;
+		function visibleCredentials(typeVersion, parameters) {
+			const node = { typeVersion, parameters };
+			const values = NodeHelpers.getNodeParameters(
+				description.properties,
+				parameters,
+				true,
+				false,
+				node,
+				description,
+			);
+			return description.credentials
+				.filter((credential) => NodeHelpers.displayParameter(values, credential, node, description))
+				.map((credential) => credential.name);
+		}
+		const render = { resource: 'markup', operation: 'render' };
+		for (const version of [1, 1.1, 1.2]) {
+			assert.deepEqual(visibleCredentials(version, render), []);
+			assert.deepEqual(
+				visibleCredentials(version, { ...render, markupAuthentication: 'accountApi' }),
+				['trmnlAccountApi'],
+			);
+		}
+		assert.deepEqual(visibleCredentials(1.3, render), ['trmnlAccountApi']);
+		assert.deepEqual(
+			visibleCredentials(1.3, { resource: 'privatePlugin', operation: 'getContent' }),
+			['trmnlPrivatePluginApi'],
+		);
+	});
+
+	it('keeps Liquid markup literal and preserves each version’s variable sources', () => {
 		const { properties } = new Trmnl().description;
 		const markup = properties.find((property) => property.name === 'markup');
 		const markupSource = properties.find((property) => property.name === 'markupSource');
@@ -316,7 +399,7 @@ describe('TRMNL node description', () => {
 		assert.match(markup.description ?? '', /sent to TRMNL unchanged/);
 		assert.ok(markupSource && 'options' in markupSource && markupSource.options);
 		assert.equal(markupSource.default, 'defineBelow');
-		assert.deepEqual(markupSource.displayOptions?.show?.['@version'], [1.2]);
+		assert.deepEqual(markupSource.displayOptions?.show?.['@version'], [1.2, 1.3]);
 		assert.deepEqual(
 			markupSource.options.map((option) => option.value),
 			['defineBelow', 'inputField'],
@@ -325,9 +408,9 @@ describe('TRMNL node description', () => {
 		assert.equal(markupInputField.default, 'markup');
 		assert.equal(markupInputField.noDataExpression, true);
 		assert.deepEqual(markupInputField.displayOptions?.show?.markupSource, ['inputField']);
-		assert.deepEqual(markupInputField.displayOptions?.show?.['@version'], [1.2]);
+		assert.deepEqual(markupInputField.displayOptions?.show?.['@version'], [1.2, 1.3]);
 		assert.ok(notice);
-		assert.match(notice.displayName, /public Render endpoint/);
+		assert.match(notice.displayName, /Account API key with read access/);
 		assert.match(notice.displayName, /does not save markup/);
 		assert.match(notice.displayName, /refresh a device/);
 
@@ -352,6 +435,12 @@ describe('TRMNL node description', () => {
 					version: [1.2],
 					options: ['input', 'fields', 'json'],
 				},
+				{
+					displayName: 'Variables Source',
+					default: 'auto',
+					version: [1.3],
+					options: ['auto', 'input', 'fields', 'json'],
+				},
 			],
 		);
 
@@ -362,7 +451,7 @@ describe('TRMNL node description', () => {
 
 		const variables = properties.find((property) => property.name === 'variables');
 		assert.ok(variables);
-		assert.deepEqual(variables.displayOptions?.hide?.variablesMode, ['fields', 'input']);
+		assert.deepEqual(variables.displayOptions?.hide?.variablesMode, ['fields', 'input', 'auto']);
 		assert.match(variables.description ?? '', /n8n expressions are supported here/);
 	});
 });

@@ -1,8 +1,10 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { savedJsonFields } from './savedJson';
+
 function variablesSourceProperty(
-	versions: Array<1 | 1.1 | 1.2>,
-	defaultValue: 'input' | 'json',
+	versions: Array<1 | 1.1 | 1.2 | 1.3>,
+	defaultValue: 'input' | 'json' | 'auto',
 	includeInput: boolean,
 ): INodeProperties {
 	return {
@@ -11,6 +13,16 @@ function variablesSourceProperty(
 		type: 'options',
 		noDataExpression: true,
 		options: [
+			...(defaultValue === 'auto'
+				? [
+						{
+							name: 'Automatic',
+							value: 'auto',
+							description:
+								'Use saved JSON from an older node. If there is no saved JSON, select a source.',
+						},
+					]
+				: []),
 			...(includeInput
 				? [
 						{
@@ -57,7 +69,7 @@ export const markupOperation: INodeProperties = {
 		{
 			name: 'Render',
 			value: 'render',
-			description: "Render a Liquid template to HTML with TRMNL's public API",
+			description: 'Render a Liquid template to HTML with the TRMNL Account API',
 			action: 'Render markup',
 		},
 	],
@@ -66,8 +78,23 @@ export const markupOperation: INodeProperties = {
 
 export const markupFields: INodeProperties[] = [
 	{
+		displayName: 'Authentication',
+		name: 'markupAuthentication',
+		type: 'options',
+		noDataExpression: true,
+		options: [
+			{ name: 'Account API', value: 'accountApi' },
+			{ name: 'None (Legacy)', value: 'none' },
+		],
+		default: 'none',
+		displayOptions: {
+			show: { resource: ['markup'], operation: ['render'], '@version': [1, 1.1, 1.2] },
+		},
+		description: 'Select Account API to authenticate requests from a saved workflow',
+	},
+	{
 		displayName:
-			"Markup and variables are sent to TRMNL's public Render endpoint. This returns rendered HTML; it does not save markup, update a plugin, or refresh a device.",
+			'TRMNL requires an Account API key with read access. Render sends your markup and variables to TRMNL. It does not save markup, update a plugin, or refresh a device.',
 		name: 'markupRenderNotice',
 		type: 'notice',
 		default: '',
@@ -100,7 +127,7 @@ export const markupFields: INodeProperties[] = [
 			show: {
 				resource: ['markup'],
 				operation: ['render'],
-				'@version': [1.2],
+				'@version': [1.2, 1.3],
 			},
 		},
 		description: 'Whether the Liquid template is defined here or supplied by input data',
@@ -139,7 +166,7 @@ export const markupFields: INodeProperties[] = [
 				resource: ['markup'],
 				operation: ['render'],
 				markupSource: ['inputField'],
-				'@version': [1.2],
+				'@version': [1.2, 1.3],
 			},
 		},
 		description:
@@ -147,6 +174,7 @@ export const markupFields: INodeProperties[] = [
 	},
 	variablesSourceProperty([1, 1.1], 'json', false),
 	variablesSourceProperty([1.2], 'input', true),
+	variablesSourceProperty([1.3], 'auto', true),
 	{
 		displayName: 'Variables',
 		name: 'variableAssignments',
@@ -182,10 +210,27 @@ export const markupFields: INodeProperties[] = [
 				operation: ['render'],
 			},
 			hide: {
-				variablesMode: ['fields', 'input'],
+				variablesMode: ['fields', 'input', 'auto'],
 			},
 		},
 		description:
 			'Object available to the Liquid markup while TRMNL renders it. n8n expressions are supported here.',
+	},
+	...savedJsonFields('markup'),
+	{
+		displayName:
+			'Select a Variables Source. Use JSON or fields for specific values. Input Data sends the full input item to TRMNL.',
+		name: 'markupSourceRequiredNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['markup'],
+				operation: ['render'],
+				'@version': [1.3],
+				variablesMode: ['auto'],
+			},
+			hide: { variables: [{ _cnd: { exists: true } }] },
+		},
 	},
 ];

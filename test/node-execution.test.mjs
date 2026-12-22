@@ -1,9 +1,29 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 import { TrmnlPrivatePluginApi } from '../dist/credentials/TrmnlPrivatePluginApi.credentials.js';
 import { Trmnl } from '../dist/nodes/Trmnl/Trmnl.node.js';
 import { loadFixture } from './helpers/load-fixture.mjs';
+
+const { NodeHelpers } = createRequire(import.meta.url)('n8n-workflow');
+
+// Mirror workflow loading and a save/reload cycle, including hidden fields and defaults.
+function reloadNode({ typeVersion, parameters }) {
+	const description = new Trmnl().description;
+	const node = { typeVersion, parameters };
+	for (const defaults of [true, false, true]) {
+		node.parameters = NodeHelpers.getNodeParameters(
+			description.properties,
+			node.parameters,
+			defaults,
+			false,
+			node,
+			description,
+		);
+	}
+	return node;
+}
 
 function createExecuteContext({
 	parameters,
@@ -46,9 +66,9 @@ function createExecuteContext({
 			getNodeParameter: (name, itemIndex, fallback) => {
 				const itemParameters = parametersByItem?.[itemIndex] ?? parameters;
 
-				return Object.prototype.hasOwnProperty.call(itemParameters, name)
-					? itemParameters[name]
-					: fallback;
+				// n8n resolves a dotted path before evaluating its expressions.
+				const value = name.split('.').reduce((current, key) => current?.[key], itemParameters);
+				return value === undefined ? fallback : value;
 			},
 			getNode: () => node,
 			getCredentials: async (credentialType, itemIndex) =>
@@ -703,6 +723,64 @@ describe('TRMNL node execution', () => {
 		});
 	});
 
+	it('pins the current account credential to each read, render and write', async () => {
+		const render = loadFixture('markup-legacy.json').parameters;
+		for (const [typeVersion, parameters] of [
+			[1.2, { ...render, markupAuthentication: 'accountApi' }],
+			[1.3, render],
+			[1.3, { resource: 'device', operation: 'list' }],
+			[1.3, setVisibilityParameters()],
+			[1.3, updateDataParameters()],
+			[1.3, updateSleepModeParameters()],
+		]) {
+			const accounts = ['synthetic-a', 'synthetic-b'].map((apiKey) => ({
+				trmnlAccountApi: { apiKey },
+			}));
+			const { context } = createExecuteContext({
+				typeVersion,
+				parameters,
+				credentialsByItem: accounts,
+				inputItems: [{ json: {} }, { json: {} }],
+			});
+			const seen = [];
+			context.helpers.httpRequestWithAuthentication = async (type, _options, auth) => {
+				assert.equal(type, 'trmnlAccountApi');
+				// Without an explicit credential the n8n HTTP helper uses the first item.
+				const account = auth?.credentialsDecrypted?.data ?? (await context.getCredentials(type, 0));
+				seen.push(account.apiKey);
+				return { data: 'ok' };
+			};
+			const [items] = await new Trmnl().execute.call(context);
+			assert.deepEqual(seen, ['synthetic-a', 'synthetic-b']);
+			assert.deepEqual(
+				items.map((i) => i.pairedItem),
+				[{ item: 0 }, { item: 1 }],
+			);
+			assert.doesNotMatch(JSON.stringify(items), /synthetic-[ab]/);
+		}
+	});
+
+	it('does not send a write when the next item cannot resolve its own account key', async () => {
+		const { context, requests } = createExecuteContext({
+			parameters: setVisibilityParameters(),
+			inputItems: [{ json: {} }, { json: {} }, { json: {} }],
+			continueOnFail: true,
+		});
+		context.getCredentials = async (_type, index) => {
+			if (index === 1) throw new Error('sensitive credential expression');
+			if (index === 2) return { apiKey: ' ' };
+			return { apiKey: 'synthetic-first' };
+		};
+		const [items] = await new Trmnl().execute.call(context);
+		assert.equal(requests.length, 1);
+		assert.equal(items.length, 3);
+		assert.equal(items[0].json.success, true);
+		assert.deepEqual(items[1].pairedItem, { item: 1 });
+		assert.match(items[1].json.error, /Could not resolve/);
+		assert.match(items[2].json.error, /key is missing/);
+		assert.doesNotMatch(JSON.stringify(items), /sensitive|synthetic-first/);
+	});
+
 	it('keeps item-specific parameters, credentials, requests, and pairing across inputs', async () => {
 		const parametersByItem = [
 			setContentParameters({ mergeVariables: '{"title":"First"}' }),
@@ -808,22 +886,26 @@ describe('TRMNL node execution', () => {
 		assert.deepEqual(result[0][0].pairedItem, { item: 0 });
 	});
 
-	it('renders Liquid markup without Private Plugin credentials', async () => {
-		const httpResponse = loadFixture('markup-render.json');
-		const { result, requests } = await executeWith({
-			parameters: {
-				resource: 'markup',
-				operation: 'render',
-				markup: 'Hello, {{ name }}!',
-				variablesMode: 'json',
-				variables: '{"name":"Fixture"}',
-			},
-			httpResponse,
-		});
+	it('uses Account API authentication for Render and keeps saved nodes anonymous until opt-in', async () => {
+		const legacy = loadFixture('markup-legacy.json');
+		for (const typeVersion of [1, 1.1, legacy.typeVersion]) {
+			const saved = await executeWith({ ...legacy, typeVersion });
+			assert.equal(saved.requests.length, 1);
+			assert.equal(saved.requests[0].authentication, undefined);
+			assert.equal(saved.requests[0].options.url, 'https://trmnl.com/api/markup');
 
+			const optedIn = await executeWith({
+				typeVersion,
+				parameters: { ...legacy.parameters, markupAuthentication: 'accountApi' },
+			});
+			assert.deepEqual(optedIn.requests, [
+				{ ...saved.requests[0], authentication: 'trmnlAccountApi' },
+			]);
+		}
+		const { requests } = await executeWith({ ...legacy, typeVersion: 1.3 });
 		assert.deepEqual(requests, [
 			{
-				authentication: undefined,
+				authentication: 'trmnlAccountApi',
 				options: {
 					method: 'POST',
 					url: 'https://trmnl.com/api/markup',
@@ -836,6 +918,16 @@ describe('TRMNL node execution', () => {
 				},
 			},
 		]);
+	});
+
+	it('preserves the rendered string, variables, response and item pairing for v1.3', async () => {
+		const httpResponse = loadFixture('markup-render.json');
+		const { result } = await executeWith({
+			...loadFixture('markup-legacy.json'),
+			typeVersion: 1.3,
+			httpResponse,
+		});
+		assert.deepEqual(result[0][0].pairedItem, { item: 0 });
 		assert.deepEqual(result[0][0].json, {
 			operation: 'render',
 			success: true,
@@ -1030,6 +1122,350 @@ describe('TRMNL node execution', () => {
 		});
 
 		await assert.rejects(new Trmnl().execute.call(context), /must be a JSON object/);
+		assert.equal(requests.length, 0);
+	});
+
+	it('measures v1.3 webhook variables in UTF-8 bytes and excludes the request wrapper', async () => {
+		for (const [limit, options] of [
+			[5120, {}],
+			[5120, { payloadLimit: 'regular' }],
+			[10240, { payloadLimit: 'plus' }],
+			[10240, { payloadLimit: 10240 }],
+		]) {
+			const title = 'ą'.repeat((limit - Buffer.byteLength('{"title":""}')) / 2);
+			const makeInput = (value) => ({
+				typeVersion: 1.3,
+				parameters: setContentParameters({
+					mergeVariables: JSON.stringify({ title: value }),
+					options,
+				}),
+			});
+			const { result, requests } = await executeWith(makeInput(title));
+			assert.equal(requests.length, 1);
+			assert.equal(result[0][0].json.payloadSizeBytes, limit);
+			assert.equal(result[0][0].json.payloadLimitBytes, limit);
+			assert.ok(Buffer.byteLength(JSON.stringify(requests[0].options.body)) > limit);
+			const over = createExecuteContext(makeInput(title + 'x'));
+			await assert.rejects(new Trmnl().execute.call(over.context), /exceeds the configured/);
+			assert.equal(over.requests.length, 0);
+		}
+	});
+
+	it('sends one request for Deep Merge and Stream and measures only the incoming variables', async () => {
+		for (const mergeStrategy of ['deep_merge', 'stream']) {
+			const mergeVariables = { items: ['a', 'b'] };
+			const { result, requests } = await executeWith({
+				typeVersion: 1.3,
+				parameters: setContentParameters({ mergeVariables, mergeStrategy }),
+			});
+			assert.equal(requests.length, 1);
+			assert.equal(requests[0].options.body.merge_strategy, mergeStrategy);
+			assert.equal(
+				result[0][0].json.payloadSizeBytes,
+				Buffer.byteLength(JSON.stringify(mergeVariables)),
+			);
+		}
+	});
+
+	it('preserves the original full-body limits for saved webhook nodes', async () => {
+		for (const typeVersion of [1, 1.1, 1.2]) {
+			const { result, requests } = await executeWith({
+				typeVersion,
+				parameters: setContentParameters(),
+			});
+			assert.equal(result[0][0].json.payloadLimitBytes, 2048);
+			assert.equal(
+				result[0][0].json.payloadSizeBytes,
+				Buffer.byteLength(JSON.stringify(requests[0].options.body)),
+			);
+			const over = createExecuteContext({
+				typeVersion,
+				parameters: setContentParameters({ mergeVariables: { text: 'a'.repeat(2048) } }),
+			});
+			await assert.rejects(new Trmnl().execute.call(over.context), /exceeds the configured 2048/);
+			assert.equal(over.requests.length, 0);
+		}
+	});
+
+	it('keeps nested merge controls and custom byte caps through n8n save and reload', async () => {
+		const saved = loadFixture('webhook-legacy.json');
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			for (const mergeStrategy of ['deep_merge', 'stream']) {
+				const parameters = {
+					...saved.parameters,
+					mergeVariablesMode: 'json',
+					options: { ...saved.parameters.options, mergeStrategy },
+				};
+				const { requests, result } = await executeWith(reloadNode({ typeVersion, parameters }));
+				assert.equal(requests.length, 1);
+				const body = requests[0].options.body;
+				assert.equal(body.merge_strategy, mergeStrategy);
+				assert.equal(body.stream_limit, mergeStrategy === 'stream' ? 3 : undefined);
+				assert.equal(result[0][0].json.payloadLimitBytes, 4096);
+				assert.equal(result[0][0].json.payloadSizeBytes, Buffer.byteLength(JSON.stringify(body)));
+				parameters.options.payloadLimitBytes = 50;
+				const blocked = createExecuteContext(reloadNode({ typeVersion, parameters }));
+				await assert.rejects(new Trmnl().execute.call(blocked.context), /configured 50 byte limit/);
+				assert.equal(blocked.requests.length, 0);
+			}
+		}
+	});
+
+	it('keeps saved JSON when a version-only upgrade omits the old default modes', async () => {
+		const webhook = loadFixture('webhook-legacy.json');
+		const render = loadFixture('markup-v1.json');
+		for (const typeVersion of [1, 1.3]) {
+			const { requests } = await executeWith(reloadNode({ ...webhook, typeVersion }));
+			assert.deepEqual(requests[0].options.body, {
+				merge_variables: { temperatures: [21, 22] },
+				merge_strategy: 'stream',
+				stream_limit: 3,
+			});
+		}
+		for (const typeVersion of [1, 1.1, 1.3]) {
+			const { requests } = await executeWith({
+				...reloadNode({ ...render, typeVersion }),
+				inputItems: [{ json: { name: 'Other', unrelated: true } }],
+			});
+			assert.deepEqual(requests[0].options.body.variables, { name: 'Legacy' });
+		}
+	});
+
+	it('rejects invalid saved expressions without sending input data or an empty replacement', async () => {
+		for (const [file, field] of [
+			['markup-v1.json', 'variables'],
+			['webhook-legacy.json', 'mergeVariables'],
+		]) {
+			const fixture = loadFixture(file);
+			const node = reloadNode({
+				typeVersion: 1.3,
+				parameters: { ...fixture.parameters, [field]: '={{ $json.value }}' },
+			});
+			assert.equal(node.parameters[field], '={{ $json.value }}');
+			const { context, requests } = createExecuteContext({
+				...node,
+				parametersByItem: [{ ...node.parameters, [field]: '' }],
+				inputItems: [{ json: { value: '', unrelated: true } }],
+			});
+			await assert.rejects(new Trmnl().execute.call(context), /must contain valid JSON/);
+			assert.equal(requests.length, 0);
+		}
+	});
+
+	it('does not use input data for malformed saved JSON values', async () => {
+		const fixture = loadFixture('markup-v1.json');
+		const node = reloadNode({
+			typeVersion: 1.3,
+			parameters: { ...fixture.parameters, variables: false },
+		});
+		const { context, requests } = createExecuteContext({
+			...node,
+			inputItems: [{ json: { unrelated: true } }],
+		});
+		await assert.rejects(new Trmnl().execute.call(context), /must be a JSON object/);
+		assert.equal(requests.length, 0);
+	});
+
+	it('keeps v1.3 webhook fields by default and respects explicit source changes', async () => {
+		const webhook = loadFixture('webhook-legacy.json');
+		for (const explicit of [false, true]) {
+			const content = await executeWith(
+				reloadNode({
+					typeVersion: 1.3,
+					parameters: {
+						resource: 'privatePlugin',
+						operation: 'setContent',
+						...(explicit ? { ...webhook.parameters, mergeVariablesMode: 'fields' } : {}),
+						mergeVariableAssignments: {
+							assignments: [{ name: 'fromField', value: 'yes', type: 'string' }],
+						},
+					},
+				}),
+			);
+			assert.deepEqual(content.requests[0].options.body.merge_variables, { fromField: 'yes' });
+		}
+	});
+
+	it('requires a source before sending ambiguous Markup defaults after a version-only upgrade', async () => {
+		const fixture = loadFixture('markup-defaults-v1.json');
+		const inputItems = [{ json: { unrelated: 'private input' } }];
+		for (const typeVersion of [1, 1.1, 1.2]) {
+			const original = reloadNode({ ...fixture, typeVersion });
+			const { requests } = await executeWith({ ...original, inputItems });
+			assert.deepEqual(
+				requests[0].options.body.variables,
+				typeVersion === 1.2 ? inputItems[0].json : { name: 'World' },
+			);
+			const description = new Trmnl().description;
+			const saved = NodeHelpers.getNodeParameters(
+				description.properties,
+				original.parameters,
+				false,
+				false,
+				original,
+				description,
+			);
+			assert.deepEqual(saved, fixture.parameters);
+			const upgraded = reloadNode({ typeVersion: 1.3, parameters: saved });
+			const blocked = createExecuteContext({ ...upgraded, inputItems });
+			await assert.rejects(new Trmnl().execute.call(blocked.context), /Variables Source/);
+			assert.equal(blocked.requests.length, 0);
+		}
+	});
+
+	it('honors explicit v1.3 Markup choices after a save and reload', async () => {
+		const inputItems = [{ json: { fromInput: true } }];
+		for (const [parameters, expected] of [
+			[{ ...loadFixture('markup-v1.json').parameters, variablesMode: 'input' }, inputItems[0].json],
+			[{ variablesMode: 'json', variables: '{}' }, {}],
+			[
+				{
+					variablesMode: 'fields',
+					variableAssignments: {
+						assignments: [{ name: 'selected', value: 'yes', type: 'string' }],
+					},
+				},
+				{ selected: 'yes' },
+			],
+		]) {
+			const { requests } = await executeWith({
+				...reloadNode({ typeVersion: 1.3, parameters: { resource: 'markup', ...parameters } }),
+				inputItems,
+			});
+			assert.deepEqual(requests[0].options.body.variables, expected);
+		}
+	});
+
+	it('keeps explicit expressions when they evaluate to Replace or the default stream limit', async () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const node = reloadNode({
+				typeVersion,
+				parameters: setContentParameters({
+					mergeStrategy: '={{ $json.strategy }}',
+					streamLimit: '={{ $json.limit }}',
+					options: { mergeStrategy: 'stream', streamLimit: 17 },
+				}),
+			});
+			const inputs = [
+				{ strategy: 'replace', limit: 10 },
+				{ strategy: 'stream', limit: 10 },
+				{ strategy: 'stream', limit: 2 },
+			];
+			const { requests } = await executeWith({
+				...node,
+				inputItems: inputs.map((json) => ({ json })),
+				parametersByItem: inputs.map(({ strategy, limit }) => ({
+					...node.parameters,
+					mergeStrategy: strategy,
+					streamLimit: limit,
+				})),
+			});
+			assert.deepEqual(
+				requests.map((r) => r.options.body),
+				[
+					{ merge_variables: { title: 'Hello' } },
+					{ merge_variables: { title: 'Hello' }, merge_strategy: 'stream', stream_limit: 10 },
+					{ merge_variables: { title: 'Hello' }, merge_strategy: 'stream', stream_limit: 2 },
+				],
+			);
+		}
+	});
+
+	for (const [label, field, main, expected] of [
+		[
+			'Deep Merge',
+			'mergeStrategy',
+			{ mergeStrategy: 'deep_merge' },
+			{ merge_strategy: 'deep_merge' },
+		],
+		[
+			'Stream Limit',
+			'streamLimit',
+			{ mergeStrategy: 'stream', streamLimit: 2 },
+			{ merge_strategy: 'stream', stream_limit: 2 },
+		],
+	]) {
+		it(`ignores a deleted node reference in an overridden legacy option for ${label}`, async () => {
+			const stale = `={{ $('MissingOldSource').item.json.${field} }}`;
+			for (const typeVersion of [1.2, 1.3]) {
+				const node = reloadNode({
+					typeVersion,
+					parameters: setContentParameters({ ...main, options: { [field]: stale } }),
+				});
+				assert.equal(node.parameters.options[field], stale);
+				const { context, requests } = createExecuteContext(node);
+				const read = context.getNodeParameter;
+				context.getNodeParameter = (...args) => {
+					const value = read(...args);
+					// Reading a collection also evaluates all of its children in n8n.
+					if (value === stale || value?.[field] === stale) {
+						throw new Error("Referenced node doesn't exist");
+					}
+					return value;
+				};
+				await new Trmnl().execute.call(context);
+				assert.deepEqual(
+					requests.map(({ options }) => options.body),
+					[{ merge_variables: { title: 'Hello' }, ...expected }],
+				);
+
+				// Restoring the main default makes the same legacy expression active.
+				node.parameters[field] = field === 'mergeStrategy' ? 'replace' : 10;
+				await assert.rejects(new Trmnl().execute.call(context), /Referenced node doesn't exist/);
+				assert.equal(requests.length, 1);
+			}
+		});
+	}
+
+	it('keeps non-default main controls when legacy options conflict', async () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			for (const [main, legacy, expected] of [
+				[
+					{ mergeStrategy: 'deep_merge' },
+					{ mergeStrategy: 'replace' },
+					{ merge_strategy: 'deep_merge' },
+				],
+				[
+					{ mergeStrategy: 'stream', streamLimit: 2 },
+					{ streamLimit: 17 },
+					{ merge_strategy: 'stream', stream_limit: 2 },
+				],
+				[
+					{ mergeStrategy: 'stream' },
+					{ streamLimit: 17 },
+					{ merge_strategy: 'stream', stream_limit: 17 },
+				],
+			]) {
+				const parameters = setContentParameters({ ...main, options: legacy });
+				const { requests } = await executeWith(reloadNode({ typeVersion, parameters }));
+				assert.deepEqual(requests[0].options.body, {
+					merge_variables: { title: 'Hello' },
+					...expected,
+				});
+			}
+		}
+	});
+
+	it('keeps numeric plan selections meaningful across the v1.3 upgrade', async () => {
+		for (const [payloadLimit, expected] of [
+			[2048, 5120],
+			[5120, 10240],
+		]) {
+			const parameters = setContentParameters({ options: { payloadLimit } });
+			const saved = reloadNode({ typeVersion: 1.2, parameters });
+			const original = await executeWith(saved);
+			assert.equal(original.result[0][0].json.payloadLimitBytes, payloadLimit);
+			const upgraded = await executeWith(reloadNode({ ...saved, typeVersion: 1.3 }));
+			assert.equal(upgraded.result[0][0].json.payloadLimitBytes, expected);
+		}
+	});
+
+	it('rejects unsupported v1.3 plan values before sending content', async () => {
+		const { context, requests } = createExecuteContext({
+			typeVersion: 1.3,
+			parameters: setContentParameters({ options: { payloadLimit: 4096 } }),
+		});
+		await assert.rejects(new Trmnl().execute.call(context), /Regular .*5 KB.*10 KB/);
 		assert.equal(requests.length, 0);
 	});
 

@@ -6,8 +6,9 @@ const DEFAULT_TRMNL_BASE_URL = 'https://trmnl.com';
 const PLUGIN_SETTING_UUID_PATTERN = /^[A-Za-z0-9_-]+$/;
 const PRIVATE_PLUGIN_PATH_PATTERN = /^\/api\/custom_plugins\/([A-Za-z0-9_-]+)\/?$/;
 
-export const DEFAULT_PAYLOAD_LIMIT_BYTES = 2048;
-export const TRMNL_PLUS_PAYLOAD_LIMIT_BYTES = 5120;
+// Saved nodes through v1.2 measure the entire request against the original limits.
+export const LEGACY_WEBHOOK_LIMITS = { regular: 2048, plus: 5120 } as const;
+export const WEBHOOK_LIMITS = { regular: 5120, plus: 10240 } as const;
 export const DEFAULT_STREAM_LIMIT = 10;
 
 const MERGE_STRATEGIES = ['replace', 'deep_merge', 'stream'] as const;
@@ -101,6 +102,12 @@ function hasAsciiControlCharacters(value: string): boolean {
 	return false;
 }
 
+// Use the saved source, not its evaluated value. An invalid expression
+// must fail validation before we send an input item or empty replacement.
+export function hasSavedJson(value: unknown): boolean {
+	return value !== undefined && value !== '';
+}
+
 export function parseJsonObject(value: unknown, fieldName: string): ValidationResult<IDataObject> {
 	let parsed = value;
 
@@ -175,6 +182,36 @@ export function assignmentsToJsonObject(
 
 export function getJsonSizeBytes(value: unknown): number {
 	return Buffer.byteLength(JSON.stringify(value), 'utf8');
+}
+
+export function resolveWebhookLimit(
+	options: IDataObject,
+	legacy: boolean,
+): ValidationResult<number> {
+	if (options.payloadLimitBytes !== undefined) {
+		const bytes = Number(options.payloadLimitBytes);
+		return Number.isSafeInteger(bytes) && bytes > 0
+			? { ok: true, value: bytes }
+			: { ok: false, error: 'Payload Limit Bytes must be a positive safe integer.' };
+	}
+
+	const limits = legacy ? LEGACY_WEBHOOK_LIMITS : WEBHOOK_LIMITS;
+	// Numeric settings were saved before v1.3. In particular, 5120 meant Plus.
+	const plan = String(options.payloadLimit ?? 'regular');
+	if (plan === 'regular' || plan === String(LEGACY_WEBHOOK_LIMITS.regular)) {
+		return { ok: true, value: limits.regular };
+	}
+	if (
+		plan === 'plus' ||
+		plan === String(LEGACY_WEBHOOK_LIMITS.plus) ||
+		(!legacy && plan === String(WEBHOOK_LIMITS.plus))
+	) {
+		return { ok: true, value: limits.plus };
+	}
+	return {
+		ok: false,
+		error: `Payload Limit must be Regular (${limits.regular / 1024} KB) or TRMNL+ (${limits.plus / 1024} KB).`,
+	};
 }
 
 export function buildPrivatePluginPayload(

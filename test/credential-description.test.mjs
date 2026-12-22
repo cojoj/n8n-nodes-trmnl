@@ -38,7 +38,7 @@ describe('TRMNL credential descriptions', () => {
 		assert.equal(headerValue.typeOptions?.password, true);
 	});
 
-	it('authenticates Account API requests with the user key as a Bearer token', () => {
+	it('authenticates Account API requests with a Bearer token and checks read access without profile access', async () => {
 		const credential = new TrmnlAccountApi();
 
 		assert.deepEqual(credential.authenticate, {
@@ -49,13 +49,65 @@ describe('TRMNL credential descriptions', () => {
 				},
 			},
 		});
-		assert.deepEqual(credential.test, {
-			request: {
-				baseURL: 'https://trmnl.com',
-				url: '/api/me',
-				method: 'GET',
+		const requests = [];
+		const context = {
+			helpers: {
+				request: async (options) => {
+					requests.push(options);
+					return { statusCode: 200, body: { data: [] } };
+				},
 			},
-		});
+		};
+		for (const apiKey of ['user_synthetic', 'trmnl_synthetic']) {
+			const result = await credential.test.call(context, { data: { apiKey } });
+			assert.equal(result.status, 'OK');
+			assert.deepEqual(requests.at(-1), {
+				uri: 'https://trmnl.com/api/devices',
+				method: 'GET',
+				headers: { Authorization: 'Bearer ' + apiKey },
+				followRedirect: false,
+				resolveWithFullResponse: true,
+				simple: false,
+				json: true,
+			});
+		}
+		assert.equal(requests.length, 2);
+	});
+
+	it('distinguishes a missing read capability from invalid or unconfirmed credentials', async () => {
+		const credential = new TrmnlAccountApi();
+		for (const [statusCode, error, expected] of [
+			[403, 'This key requires the read capability', 'OK'],
+			[403, 'Missing scope: read', 'OK'],
+			[403, 'This API key is missing the read capability.', 'OK'],
+			[403, 'Invalid API key. Read permission required.', 'Error'],
+			[403, 'Token expired. This resource requires the read scope.', 'Error'],
+			[403, 'Missing scope: devices. Read permission was granted.', 'Error'],
+			[403, 'Missing scope: read. Token expired.', 'Error'],
+			[403, 'Missing scope: read and devices', 'Error'],
+			[403, 'Access denied', 'Error'],
+			[403, 'Missing devices permission', 'Error'],
+			[403, 'Unable to read permission settings', 'Error'],
+			[401, 'Missing scope: read', 'Error'],
+			[429, 'Try again', 'Error'],
+			[200, 'Bad response', 'Error'],
+			[0, 'unreachable', 'Error'],
+		]) {
+			const context = {
+				helpers: {
+					request: async () => {
+						if (!statusCode) throw new Error('sensitive network error');
+						return { statusCode, body: { error, details: 'sensitive details' } };
+					},
+				},
+			};
+			const result = await credential.test.call(context, { data: { apiKey: 'trmnl_synthetic' } });
+			assert.equal(result.status, expected, error);
+			if (expected === 'OK') assert.match(result.message, /Write permissions were not tested/);
+			assert.doesNotMatch(result.message, /sensitive|synthetic/);
+		}
+		const empty = await credential.test.call({}, { data: { apiKey: ' ' } });
+		assert.equal(empty.status, 'Error');
 	});
 
 	it('keeps the Private Plugin endpoint secret and required', () => {
@@ -131,17 +183,12 @@ describe('TRMNL credential descriptions', () => {
 		assert.match(privatePluginNotice.displayName, /read-only content request/);
 		assert.ok(accountNotice);
 		assert.equal(accountNotice.type, 'notice');
-		assert.match(
-			accountNotice.displayName,
-			/Device reads and sleep controls, Playlist Item visibility/,
-		);
-		assert.match(
-			accountNotice.displayName,
-			/Plugin Setting read, data-update, and markup-management/,
-		);
-		assert.match(accountNotice.displayName, /do not Force Refresh physical hardware/);
-		assert.match(accountNotice.displayName, /testing reads the authenticated account profile/);
+		assert.match(accountNotice.displayName, /read.*content.*devices/);
+		assert.match(accountNotice.displayName, /only lists devices/);
 		assert.ok(accountApiKey);
+		assert.equal(accountApiKey.typeOptions.password, true);
+		assert.match(accountApiKey.description, /trmnl_.*user_/);
+		assert.match(accountApiKey.description ?? '', /Markup Render requires read access/);
 		assert.match(accountApiKey.description ?? '', /developer license/);
 		assert.match(accountApiKey.description ?? '', /Do not enter a Private Plugin UUID/);
 	});

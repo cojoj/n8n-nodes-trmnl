@@ -1,0 +1,9 @@
+{
+	"typeVersion": 1,
+	"parameters": {
+		"resource": "markup",
+		"operation": "render",
+		"markup": "Hello, {{ name }}!",
+		"variables": "{\"name\":\"Legacy\"}"
+	}
+}
