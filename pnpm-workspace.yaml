@@ -11,10 +11,13 @@ allowBuilds:
 minimumReleaseAge: 360
 
 overrides:
-  'axios@>=1.0.0 <1.20.0': ^1.20.0
+  'axios@>=1.0.0 <1.21.0': ^1.21.0
   'brace-expansion@<1.1.21': ^1.1.21
   'brace-expansion@>=2.0.0 <2.1.7': ^2.1.7
   'brace-expansion@>=5.0.0 <5.0.12': ^5.0.12
+  # css-select 6 misses low contrast in SVGs with :nth-child(... of ...).
+  # Remove this override when the n8n lint plugin uses css-select 7 or later.
+  '@n8n/eslint-plugin-community-nodes>css-select@6': ^7.0.0
   'follow-redirects@>=1.0.0 <1.16.2': ^1.16.2
   'form-data@>=4.0.0 <4.0.6': ^4.0.6
   'handlebars@>=4.0.0 <4.7.10': ^4.7.10
