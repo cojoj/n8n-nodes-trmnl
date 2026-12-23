@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, and MT-24. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, and MT-37. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -104,6 +104,27 @@ Do not send requests to cause a 429 response.
 | MT-32 | Plugin Setting → Get Timeline | Use a numeric setting ID. Check today and a previous day. The check-in summary is null and the rotation is empty. Keep the telemetry flags. |
 | MT-33 | Device and Plugin Setting → Get Timeline outside the available history | Request tomorrow and an older date. For each successful read, compare the returned date with the requested day. If TRMNL substitutes another date, the node must return a safe error. Check Continue On Fail. |
 | MT-34 | Device → Get Logs with a shifted cursor | Get one entry with `data.more` set to true. Use the exact cursor with a limit of 20 and check that the previous event is absent. Repeat with the same event ID and add one millisecond to the timestamp. If TRMNL returns the previous event anywhere on the page, the node must return a safe error. |
+| MT-35 | Playlist Item → List by Device → Get Schedule | Compare the output IDs and schedules with independent API reads. Verify device ownership, order and item pairing. An empty list produces no items. |
+
+## Playlist workflow regression checks
+
+Use a test transport that records synthetic requests for these checks.
+
+- Save and reload a **Weekly Windows** expression for the whole collection.
+  If n8n drops the collection, the node must reject the input before HTTP,
+  even with valid dates. Test individual expressions and **Dates Only**
+  separately. Omit a time from the second window and reload. Check that
+  the node rejects the input before HTTP.
+- Supply duplicate names in **Schedule JSON**, including an escaped name
+  in a nested object. Try `[301.00000000000000001]` for bulk visibility.
+  Both inputs must fail before HTTP.
+- Simulate HTTP 503 and a timeout for each playlist write. Check that the
+  node sends one request and tells you to check TRMNL before you retry.
+- Check **JSON** with an unresolved date or priority. Check arrays with
+  missing entries in windows, weekdays and bulk IDs. No write can occur.
+- Return duplicate IDs from **List by Device**. Check that the node emits
+  no playlist entries. Return extra metadata from **Get Schedule** and
+  check that **From Get Schedule** sends only writable fields.
 
 ## Saved workflows and credentials
 
@@ -145,6 +166,8 @@ Do not send requests to cause a 429 response.
 | MT-21 | Plugin Setting → Write Markup, then restore | The literal content and preview show the temporary marker. Write the complete backup. Use a different method to make sure that the source is correct and the preview has no marker. |
 | MT-23 | Playlist Item → Set Visibility, then restore | The n8n output, a subsequent List operation, and the Playlist UI show the temporary value. They also show the restored value. Do not claim a content push. |
 | MT-24 | Device → Update Sleep Mode, then restore | Use 15-minute values that the settings UI can show. The Account API accepts integer minutes. Portal selectors cannot reliably show other minute values. The request contains only documented sleep fields. Device Get and the settings UI show the temporary value and the restored value. Device behavior is an optional result. |
+| MT-36 | Playlist Item → Replace Schedule and Clear Schedule | Back up the entire schedule. On an unrestricted test item, replace it with an all-day weekly window. Verify it with Get Schedule. Clear it and compare an independent read with the backup. Restore on failure. |
+| MT-37 | Playlist Item → Set Visibility in Bulk | Back up the playlist. Check that the selected device owns every item. Verify the returned IDs and visibility with a new list request. Restore any changes and compare with the original list. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

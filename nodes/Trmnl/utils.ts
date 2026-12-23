@@ -8,12 +8,16 @@ export function isObject(value: unknown): value is IDataObject {
 export function getNumericId(
 	executeFunctions: IExecuteFunctions,
 	itemIndex: number,
-	name: 'deviceId' | 'pluginSettingId',
+	name: 'deviceId' | 'pluginSettingId' | 'playlistItemId',
 ): number {
 	const raw = executeFunctions.getNodeParameter(name, itemIndex);
 	const id = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
 	if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
-		const label = name === 'deviceId' ? 'Device ID' : 'Plugin Setting ID';
+		const label = {
+			deviceId: 'Device ID',
+			pluginSettingId: 'Plugin Setting ID',
+			playlistItemId: 'Playlist Item ID',
+		}[name];
 		throw new NodeOperationError(
 			executeFunctions.getNode(),
 			`${label} must be a positive integer.`,

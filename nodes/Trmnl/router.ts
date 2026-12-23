@@ -10,7 +10,14 @@ import {
 	getTimeline,
 } from './actions/diagnostics';
 import { renderMarkup } from './actions/markup';
-import { listPlaylistItems, setPlaylistItemVisibility } from './actions/playlistItem';
+import {
+	getPlaylistItemSchedule,
+	listPlaylistItemsByDevice,
+	listPlaylistItems,
+	setPlaylistItemVisibility,
+	setPlaylistVisibilityInBulk,
+	writePlaylistItemSchedule,
+} from './actions/playlistItem';
 import {
 	getPluginSettingData,
 	getPluginSettingDetails,
@@ -65,6 +72,25 @@ export async function routeTrmnlOperation(
 
 	if (resource === 'playlistItem' && operation === 'list') {
 		return await listPlaylistItems.call(this, itemIndex);
+	}
+
+	if (resource === 'playlistItem' && operation === 'listByDevice') {
+		return await listPlaylistItemsByDevice.call(this, itemIndex);
+	}
+
+	if (resource === 'playlistItem' && operation === 'getSchedule') {
+		return [await getPlaylistItemSchedule.call(this, itemIndex)];
+	}
+
+	if (
+		resource === 'playlistItem' &&
+		(operation === 'replaceSchedule' || operation === 'clearSchedule')
+	) {
+		return [await writePlaylistItemSchedule.call(this, itemIndex, operation)];
+	}
+
+	if (resource === 'playlistItem' && operation === 'setVisibilityInBulk') {
+		return [await setPlaylistVisibilityInBulk.call(this, itemIndex)];
 	}
 
 	if (resource === 'playlistItem' && operation === 'setVisibility') {

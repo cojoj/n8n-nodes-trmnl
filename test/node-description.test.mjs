@@ -70,7 +70,15 @@ describe('TRMNL node description', () => {
 		);
 		assert.deepEqual(
 			playlistItemOperation.options.map((option) => option.value),
-			['list', 'setVisibility'],
+			[
+				'clearSchedule',
+				'getSchedule',
+				'list',
+				'listByDevice',
+				'replaceSchedule',
+				'setVisibility',
+				'setVisibilityInBulk',
+			],
 		);
 
 		assert.ok(resource.options.some((option) => option.value === 'pluginSetting'));
@@ -110,7 +118,12 @@ describe('TRMNL node description', () => {
 		assert.equal(playlistItemId.type, 'string');
 		assert.equal(playlistItemId.required, true);
 		assert.equal(playlistItemId.noDataExpression, undefined);
-		assert.deepEqual(playlistItemId.displayOptions?.show?.operation, ['setVisibility']);
+		assert.deepEqual(playlistItemId.displayOptions?.show?.operation, [
+			'clearSchedule',
+			'getSchedule',
+			'replaceSchedule',
+			'setVisibility',
+		]);
 		assert.ok(visible);
 		assert.equal(visible.type, 'boolean');
 		assert.equal(visible.required, true);
