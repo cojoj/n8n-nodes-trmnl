@@ -143,6 +143,16 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 	return `TRMNL could not process the request while ${context.operationLabel}.`;
 }
 
+function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	let check = 'Check the current state in TRMNL';
+	if (context.resource === 'playlistItem') {
+		if (context.operation === 'replaceSchedule' || context.operation === 'clearSchedule')
+			check = 'Use Get Schedule';
+		if (context.operation === 'setVisibilityInBulk') check = 'Use List by Device';
+	}
+	return 'TRMNL may have applied the change. ' + check + ' before retrying.';
+}
+
 function getApiErrorMessage(
 	context: TrmnlApiRequestContext,
 	statusCode: number | undefined,
@@ -214,6 +224,14 @@ function getApiErrorMessage(
 		return `TRMNL rate limit reached while ${context.operationLabel}.${
 			retryAfter ? describeRetryAfter(retryAfter) : ''
 		} No automatic retry was attempted.${retryGuidance}`;
+	}
+
+	if (context.write) {
+		const failure =
+			statusCode === undefined
+				? `TRMNL network request failed while ${context.operationLabel}.`
+				: `TRMNL did not confirm the write while ${context.operationLabel} (HTTP ${statusCode}).`;
+		return `${failure} No automatic retry was attempted. ${writeGuidance(context)}`;
 	}
 
 	if (statusCode !== undefined && statusCode >= 500) {
@@ -352,7 +370,7 @@ export async function trmnlAccountApiRequest(
 		throw buildTrmnlApiError(
 			this,
 			itemIndex,
-			`TRMNL returned an invalid response while ${operationLabel}.`,
+			`TRMNL returned an invalid response while ${operationLabel}.${context.write ? ' ' + writeGuidance(context) : ''}`,
 			{
 				operation,
 				operationLabel,

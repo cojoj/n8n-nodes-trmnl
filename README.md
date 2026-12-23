@@ -42,7 +42,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
-| TRMNL | Playlist Item | List, Set Visibility |
+| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk |
 | TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -72,11 +72,11 @@ intentionally make it public.
 Use a scoped `trmnl_` key. Legacy `user_` keys still work on the endpoints
 that TRMNL permits. Give the key access to the selected device or plugin.
 
-| Operation                                     | Required capability |
-| --------------------------------------------- | ------------------- |
-| Device list, other reads, and Markup Render   | `read`              |
-| Set Visibility, Update Data, and Write Markup | `content`           |
-| Update Sleep Mode                             | `devices`           |
+| Operation                                      | Required capability |
+| ---------------------------------------------- | ------------------- |
+| Device list, other reads, and Markup Render    | `read`              |
+| Playlist writes, Update Data, and Write Markup | `content`           |
+| Update Sleep Mode                              | `devices`           |
 
 The credential test lists devices without requesting your profile. When
 TRMNL returns a recognized message that only reports missing `read` access,
@@ -153,6 +153,80 @@ page or its cursor. It also fails if TRMNL returns an empty page with
 A gap is a period with no scheduled item. Days run from Sunday (0) to
 Saturday (6). Each window gives the start and end minutes from midnight
 in the account time zone. The end minute is inclusive.
+
+## Schedule playlist items
+
+Use **Playlist Item → List** for the account. To inspect one device, use
+**Device → List** and set **Device ID** in **List by Device** to
+`{{ $json.id }}`. The node returns one output per playlist item. An empty
+playlist produces no output. An empty result can also mean that the device
+is unavailable to the account. The node rejects duplicate item IDs within
+one device response before it sends any items to the next node.
+
+In **Get Schedule**, set **Playlist Item ID** to `{{ $json.id }}` from the
+List by Device output. Each input returns one schedule under `data`. Check
+`data.always_active` for an item with no schedule restrictions. Visibility
+is a separate setting.
+
+### Replace or clear a schedule
+
+**Replace Schedule** replaces all weekly windows and dates. Save the original
+schedule first. Select a **Schedule Source**.
+
+- **Weekly Windows** requires one or more windows. Set the weekdays,
+  start time and end time for each window. You can also set a date range.
+  Use expressions for individual fields. Use **JSON** to supply the entire
+  list of windows with an expression.
+- **Dates Only** removes all weekly windows. Set at least one date.
+- **From Get Schedule** reads `data` from the input item. Connect **Get
+  Schedule** to **Replace Schedule** and supply the target item ID separately.
+  The node copies weekly windows, dates and priority. It leaves out extra
+  response fields. To copy an unrestricted schedule, use **Clear Schedule**.
+- **JSON** accepts an object or JSON text. Supply only supported fields.
+  Duplicate field names in JSON text, a field that evaluates to
+  `undefined` or a missing array element stop the write.
+
+Use local times in the account time zone and dates in `YYYY-MM-DD` format.
+A range can have only a start or end date. **Repeat Yearly** needs both dates
+and can cross New Year.
+
+**Keep Current** preserves the priority. While an **Important** item is
+active, only important items can appear. Select **Normal** to turn this off.
+
+This **JSON** example schedules an item on weekdays from 09:00 to 17:00.
+Sunday is 0 and Saturday is 6. In JSON text, use plain integers for
+weekdays. Decimal points and exponents are invalid.
+
+```json
+{
+	"week_schedules": [{ "week_days": [1, 2, 3, 4, 5], "start_time": "09:00", "end_time": "17:00" }],
+	"date_range": null,
+	"important": false
+}
+```
+
+For dates only, use `"week_schedules": []` with a `date_range` object that
+contains `start_on`, `end_on`, and `repeats_yearly`. Omit `important` to keep
+its current value. Set `date_range` to `null` or omit it to remove date
+restrictions.
+
+**Clear Schedule** removes all windows, dates and priority. A blank
+replacement fails before the request. Clearing does not unhide an item.
+
+### Set Visibility in Bulk
+
+Supply one device ID, a JSON array of unique numeric playlist item IDs
+from that device, and a **Visible** value. In JSON text, use only digits
+for each ID. Decimal points and exponents are invalid. Use one input per
+batch. For example, after **List by Device** for a single device, use an **Aggregate**
+node to put all items in `data`. Set **Device ID** to
+`{{ $json.data[0].device_id }}` and **Playlist Item IDs** to
+`{{ $json.data.map(item => item.id) }}`.
+
+Each write returns one confirmation with the TRMNL result under
+`response.data`. A failed request can leave changes on TRMNL. Check
+**List by Device** or **Get Schedule** before you retry. Playlist changes
+affect future screen selection. They do not force a device refresh.
 
 ## Diagnose a plugin
 
