@@ -15,6 +15,18 @@ export const pluginSettingProperties: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Clear State',
+				value: 'clearState',
+				description: 'Permanently clear the state a private plugin keeps between renders',
+				action: 'Clear plugin setting state',
+			},
+			{
+				name: 'Enable Debug Logs',
+				value: 'enableDebugLogs',
+				description: 'Record private plugin fetch requests and responses for 24 hours',
+				action: 'Enable plugin setting debug logs',
+			},
+			{
 				name: 'Get Data',
 				value: 'getData',
 				description:
@@ -80,6 +92,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				value: 'readMarkup',
 				description: 'Read the saved Liquid markup for a Plugin Setting size',
 				action: 'Read plugin setting markup',
+			},
+			{
+				name: 'Reset Health',
+				value: 'resetHealth',
+				description: 'Clear the error count and resume scheduled renders for this plugin setting',
+				action: 'Reset plugin setting health',
 			},
 			{
 				name: 'Restore Markup Version',
@@ -155,6 +173,8 @@ export const pluginSettingProperties: INodeProperties[] = [
 			show: {
 				resource: ['pluginSetting'],
 				operation: [
+					'clearState',
+					'enableDebugLogs',
 					'getData',
 					'getHealthAndLogs',
 					'getMarkupVersion',
@@ -162,6 +182,7 @@ export const pluginSettingProperties: INodeProperties[] = [
 					'getPreview',
 					'getRefresh',
 					'listMarkupVersions',
+					'resetHealth',
 					'restoreMarkupVersion',
 					'startPreview',
 					'startRefresh',
@@ -170,7 +191,7 @@ export const pluginSettingProperties: INodeProperties[] = [
 			},
 		},
 		description:
-			'Use a numeric ID when possible. Version, refresh and preview operations omit UUIDs from the output because they can authorize Webhook writes.',
+			'Use a numeric ID when possible. Version, recovery, refresh and preview operations omit UUIDs from the output because they can authorize Webhook writes.',
 	},
 	{
 		displayName: 'Plugin Setting ID',
@@ -181,6 +202,39 @@ export const pluginSettingProperties: INodeProperties[] = [
 		placeholder: '123',
 		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getTimeline'] } },
 		description: 'Numeric ID returned by Plugin Setting List. The timeline requires a numeric ID.',
+	},
+	{
+		displayName:
+			'TRMNL will record fetch requests and responses for 24 hours. They can contain credentials and private data. Limit access to logs and saved executions. Leave Retry On Fail off.',
+		name: 'enableDebugLogsNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['enableDebugLogs'] } },
+	},
+	{
+		displayName:
+			'This clears the error count and resumes scheduled renders for this installation only. Fix the cause first. Leave Retry On Fail off.',
+		name: 'resetHealthNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['resetHealth'] } },
+	},
+	{
+		displayName:
+			'This permanently deletes trmnl.state for each selected private plugin. Data and settings stay in place. Leave Retry On Fail off.',
+		name: 'clearStateNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['clearState'] } },
+	},
+	{
+		displayName: 'Confirm Clear State',
+		name: 'confirmClearState',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['clearState'] } },
+		description: 'Whether to permanently clear the state for every input item',
 	},
 	{
 		displayName: 'Markup Size',

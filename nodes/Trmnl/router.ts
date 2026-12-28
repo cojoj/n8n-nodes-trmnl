@@ -31,6 +31,7 @@ import {
 } from './actions/pluginSetting';
 import { getPreview, startPreview } from './actions/preview';
 import { getPrivatePluginContent, setPrivatePluginContent } from './actions/privatePlugin';
+import { recoverPlugin } from './actions/recovery';
 import { getRefresh, startRefresh } from './actions/refresh';
 
 export async function routeTrmnlOperation(
@@ -136,6 +137,13 @@ async function routeJsonOperation(
 
 	if (resource === 'pluginSetting' && operation === 'updateData') {
 		return [await updatePluginSettingData.call(this, itemIndex)];
+	}
+
+	if (
+		resource === 'pluginSetting' &&
+		(operation === 'clearState' || operation === 'enableDebugLogs' || operation === 'resetHealth')
+	) {
+		return [await recoverPlugin.call(this, itemIndex, operation)];
 	}
 
 	if (resource === 'pluginSetting' && operation === 'startRefresh') {

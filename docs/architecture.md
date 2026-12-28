@@ -112,6 +112,14 @@ automatically. Never fetch a polling URL from the API response. Keep logs opt-in
 omit the URL from diagnostic output. A plugin refresh does not request
 a physical device check-in.
 
+Plugin recovery uses fixed Account API POST routes. Reject **Retry On Fail**
+before these writes. Handle HTTP status codes directly to prevent the n8n
+authentication helper from repeating a POST after HTTP 401. Never send
+`include_forks` on a health reset. Clear State requires a saved boolean
+confirmation. An expression cannot authorize it. Return only the debug log
+expiry or a success flag for the two HTTP 204 responses, plus the numeric
+plugin reference when available.
+
 These surfaces are not part of the 1.0 contract:
 
 - Device Display API operations and routes that can advance playlist state

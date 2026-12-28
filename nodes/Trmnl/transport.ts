@@ -113,6 +113,10 @@ function describeRetryAfter(retryAfter: string): string {
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
 	if (context.resource === 'pluginSetting') {
 		switch (context.operation) {
+			case 'enableDebugLogs':
+				return 'TRMNL rejected debug logging. Use a private plugin.';
+			case 'clearState':
+				return 'TRMNL could not clear the state. Check that the selected plugin is a private plugin.';
 			case 'startRefresh':
 				return 'TRMNL rejected the plugin refresh. For a polling plugin, check that it has a polling URL.';
 			case 'getRefresh':
@@ -164,6 +168,15 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.operation === 'resetHealth') {
+		return 'Check Get Health & Logs before sending another reset.';
+	}
+	if (context.operation === 'clearState') {
+		return 'TRMNL may have cleared the state. A second request can delete new state.';
+	}
+	if (context.operation === 'enableDebugLogs') {
+		return 'TRMNL may already be recording fetch requests and responses. Check the plugin before retrying.';
+	}
 	if (context.operation === 'startRefresh') {
 		return 'TRMNL may already have started the fetch or render. Check Get Health & Logs before starting another refresh.';
 	}
@@ -260,12 +273,15 @@ function getApiErrorMessage(
 	}
 
 	if (statusCode === 429) {
-		const retryGuidance =
-			context.operation === 'getRefresh'
-				? ' Leave Retry On Fail off. A completed result can only be read once.'
-				: context.write
-					? ' Review the write for safe repeat behavior before enabling n8n Retry On Fail.'
-					: ' Use n8n Retry On Fail deliberately if repeating this read is appropriate.';
+		let retryGuidance = context.write
+			? ' Review the write for safe repeat behavior before enabling n8n Retry On Fail.'
+			: ' Use n8n Retry On Fail deliberately if repeating this read is appropriate.';
+		if (context.operation === 'getRefresh') {
+			retryGuidance = ' Leave Retry On Fail off. A completed result can only be read once.';
+		}
+		if (['clearState', 'enableDebugLogs', 'resetHealth'].includes(context.operation)) {
+			retryGuidance = ' Leave Retry On Fail off. Check the plugin before sending another request.';
+		}
 
 		return `TRMNL rate limit reached while ${context.operationLabel}.${
 			retryAfter ? describeRetryAfter(retryAfter) : ''
@@ -436,7 +452,7 @@ export async function requestAccountData<T>(
 	ctx: IExecuteFunctions,
 	options: IHttpRequestOptions,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
-	parse: (status: number, data: unknown) => T | undefined,
+	parse: (status: number, data: unknown, body: unknown) => T | undefined,
 ): Promise<T> {
 	const result = asRecord(
 		await trmnlAccountApiRequest.call(
@@ -456,7 +472,7 @@ export async function requestAccountData<T>(
 	if (options.ignoreHttpStatusErrors && (status < 200 || status >= 300)) {
 		throw createTrmnlApiError(ctx, result, { ...context, credentialBoundary: 'accountApi' });
 	}
-	const data = parse(status, asRecord(result?.body)?.data);
+	const data = parse(status, asRecord(result?.body)?.data, result?.body);
 	if (data === undefined) throw invalidAccountResponse(ctx, context);
 	return data;
 }
