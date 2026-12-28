@@ -95,6 +95,8 @@ describe('TRMNL node description', () => {
 		assert.deepEqual(
 			pluginSettingOperation.options.map((option) => option.value),
 			[
+				'clearState',
+				'enableDebugLogs',
 				'getData',
 				'getDetails',
 				'getHealthAndLogs',
@@ -106,6 +108,7 @@ describe('TRMNL node description', () => {
 				'list',
 				'listMarkupVersions',
 				'readMarkup',
+				'resetHealth',
 				'restoreMarkupVersion',
 				'startPreview',
 				'startRefresh',
@@ -202,6 +205,8 @@ describe('TRMNL node description', () => {
 		assert.equal(pluginSettingId.type, 'string');
 		assert.equal(pluginSettingId.required, true);
 		assert.deepEqual(pluginSettingId.displayOptions?.show?.operation, [
+			'clearState',
+			'enableDebugLogs',
 			'getData',
 			'getHealthAndLogs',
 			'getMarkupVersion',
@@ -209,6 +214,7 @@ describe('TRMNL node description', () => {
 			'getPreview',
 			'getRefresh',
 			'listMarkupVersions',
+			'resetHealth',
 			'restoreMarkupVersion',
 			'startPreview',
 			'startRefresh',

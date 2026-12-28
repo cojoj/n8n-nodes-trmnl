@@ -64,8 +64,19 @@ export function pluginParameter(
 	}
 }
 
-export function pluginTarget(ctx: IExecuteFunctions, itemIndex: number) {
+export function pluginTarget(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	acceptId?: (id: string) => boolean,
+) {
 	const id = getPluginSettingId(ctx, itemIndex);
+	if (acceptId && !acceptId(id)) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			'Use a positive decimal Plugin Setting ID or a valid UUID.',
+			{ itemIndex },
+		);
+	}
 	// A UUID can also authorize Webhook writes. Only forward numeric IDs.
 	return {
 		path: `/api/plugin_settings/${encodeURIComponent(id)}`,

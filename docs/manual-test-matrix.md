@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40, MT-41, and MT-42. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40 through MT-45. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -116,6 +116,17 @@ For **Get Refresh**, return HTTP 410. Check that n8n sends one request per
 item and does not follow redirects. Check that the 429 result keeps a numeric
 `Retry-After` delay. No error can contain the response body or redirect URL.
 
+## Plugin recovery regression checks
+
+Use a local HTTP server with a synthetic credential. Check that the three
+operations send a single POST without query parameters or a request body.
+Test HTTP 401, 307, 429 and 503. Check that a missing confirmation, an
+expression for the confirmation or **Retry On Fail** prevents a write.
+Check that Reset Health cannot send `include_forks`. Try an ID expression
+that returns the string `false` or `1e3`. Both must fail before HTTP.
+Reject expired debug timestamps, contradictory error responses and
+nonempty HTTP 204 bodies in the test transport.
+
 ## Playlist workflow regression checks
 
 Use a test transport that records synthetic requests for these checks.
@@ -181,6 +192,9 @@ Use a test transport that records synthetic requests for these checks.
 | MT-40 | Plugin Setting → Restore Markup Version | Use a disposable plugin. Back up the current markup and record the saved IDs. Restore one earlier version. Check the new ID in the list and compare the current content with the selected version by a separate read. Restore the original content and verify it. Each restore adds history. Remove the disposable plugin and verify playlist cleanup. |
 | MT-41 | Plugin Setting → Start Refresh with static data | Use a disposable plugin. Check that the result is queued and has no job ID. Do not send a Get Refresh request. Check that the playlist configuration did not change. |
 | MT-42 | Plugin Setting → Start Refresh and Get Refresh with polling | Use a disposable plugin with a known JSON source. Start once. Check the returned job ID with a bounded wait loop. Verify the variables and schema on success. Check that logs are opt-in and exclude the polling URL. Read the completed job again. Check that the node handles HTTP 410 safely. Delete the test plugin and verify cleanup against the backup. |
+| MT-43 | Plugin Setting → Enable Debug Logs | Use a disposable private plugin with a public test source. Check the 24-hour expiry. Refresh the plugin. Use Get Health & Logs with All and Debug. The activation entry can arrive later at level Info. Wait between reads and limit the number of checks. Do not repeat the write to check for a log entry. Keep log content private. |
+| MT-44 | Plugin Setting → Reset Health | Use an unreachable test source on an isolated disposable plugin. Refresh once and verify a nonzero error count. Restore the source. Reset Health and check the zero count with an independent read. Refresh again to verify recovery. |
+| MT-45 | Plugin Setting → Clear State | Use a disposable plugin with a saved test value in `trmnl.state`. Confirm the clear. Check that the test value is absent and that the plugin data and settings remain. Delete the test plugin and verify playlist cleanup against the backup. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

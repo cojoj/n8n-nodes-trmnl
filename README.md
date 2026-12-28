@@ -43,7 +43,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk |
-| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh |
+| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -261,6 +261,36 @@ use **Private Plugin → Get Content** with the Private Plugin credential.
 Logs and variables can contain private information. TRMNL can also return
 input before a transform and sensor readings. Check n8n execution retention
 before you run diagnostics. Do not pin or share sensitive output.
+
+## Debug and recover a plugin
+
+Use **Plugin Setting** with a **TRMNL Account API** credential and the
+numeric ID from **List**. Use decimal digits for the ID. Each operation
+sends one request per input item. Check the selected items first. Turn off
+**Retry On Fail**. If it is on, the node stops before it sends a recovery
+request.
+
+- **Enable Debug Logs** records private plugin fetch requests and responses
+  for 24 hours. Check the expiry in `data.debug_logs_until`. The activation
+  entry can take time to appear. In **Get Health & Logs**, start with
+  **Log Level** set to **All**. TRMNL can record the activation at **Info**
+  even when the **Debug** filter returns no entries.
+  Logs can contain credentials and private data. Limit access to TRMNL
+  logs and saved n8n executions.
+- **Reset Health** clears the error count and resumes scheduled renders for
+  the selected installation only. Fix the cause first. Use **Get Health & Logs**
+  to check `data.health.error_retry_count` and `data.health.state` before and
+  after the reset. A reset does not confirm a successful render.
+- **Clear State** permanently deletes the private plugin's saved
+  [`trmnl.state`](https://help.trmnl.com/en/articles/16777795-saved-state).
+  The plugin keeps its data and settings. Turn on **Confirm Clear State**
+  only if you intend to clear state for every input item. The next transform
+  can write new state.
+
+Reset Health and Clear State return `data.success` set to `true` when TRMNL
+acknowledges the request with HTTP 204. All three operations return a numeric
+ID as `pluginSettingId`. If you supply a UUID, the node omits it from the
+output because it can authorize private plugin Webhook writes.
 
 ## Refresh a plugin
 
