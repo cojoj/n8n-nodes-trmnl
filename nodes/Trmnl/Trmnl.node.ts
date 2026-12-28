@@ -93,7 +93,7 @@ export class Trmnl implements INodeType {
 
 				returnData.push(
 					...responseData.map((data) => ({
-						json: data,
+						...data,
 						pairedItem: { item: itemIndex },
 					})),
 				);

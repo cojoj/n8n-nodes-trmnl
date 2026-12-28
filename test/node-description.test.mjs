@@ -98,10 +98,15 @@ describe('TRMNL node description', () => {
 				'getData',
 				'getDetails',
 				'getHealthAndLogs',
+				'getMarkupVersion',
 				'getMergeVariables',
+				'getPreview',
 				'getTimeline',
 				'list',
+				'listMarkupVersions',
 				'readMarkup',
+				'restoreMarkupVersion',
+				'startPreview',
 				'updateData',
 				'writeMarkup',
 			],
@@ -197,7 +202,12 @@ describe('TRMNL node description', () => {
 		assert.deepEqual(pluginSettingId.displayOptions?.show?.operation, [
 			'getData',
 			'getHealthAndLogs',
+			'getMarkupVersion',
 			'getMergeVariables',
+			'getPreview',
+			'listMarkupVersions',
+			'restoreMarkupVersion',
+			'startPreview',
 			'updateData',
 		]);
 		assert.ok(properties.every((property) => property.type !== 'resourceLocator'));

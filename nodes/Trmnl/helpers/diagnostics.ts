@@ -22,7 +22,7 @@ const ISO_TIMESTAMP =
 const CURSOR_TIMESTAMP = /^\d{4}-\d{2}-\d{2} (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?$/;
 const EVENT_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-function isTimestamp(value: unknown): boolean {
+export function isTimestamp(value: unknown): value is string {
 	return (
 		typeof value === 'string' && ISO_TIMESTAMP.test(value) && isCalendarDate(value.slice(0, 10))
 	);

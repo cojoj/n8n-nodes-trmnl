@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { previewSizes, versionSizes } from '../helpers/markupSizes';
+
 export const pluginSettingProperties: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -32,10 +34,22 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Get plugin setting health and logs',
 			},
 			{
+				name: 'Get Markup Version',
+				value: 'getMarkupVersion',
+				description: 'Read saved content and its unified diff',
+				action: 'Get a plugin setting markup version',
+			},
+			{
 				name: 'Get Merge Variables',
 				value: 'getMergeVariables',
 				description: 'Inspect the variables and types available to the Liquid template',
 				action: 'Get plugin setting merge variables',
+			},
+			{
+				name: 'Get Preview',
+				value: 'getPreview',
+				description: 'Check a preview job once and return the PNG when ready',
+				action: 'Get a plugin setting preview',
 			},
 			{
 				name: 'Get Timeline',
@@ -50,10 +64,28 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'List plugin settings',
 			},
 			{
+				name: 'List Markup Versions',
+				value: 'listMarkupVersions',
+				description: 'Get up to 30 saved versions for one size, newest first',
+				action: 'List plugin setting markup versions',
+			},
+			{
 				name: 'Read Markup',
 				value: 'readMarkup',
 				description: 'Read the saved Liquid markup for a Plugin Setting size',
 				action: 'Read plugin setting markup',
+			},
+			{
+				name: 'Restore Markup Version',
+				value: 'restoreMarkupVersion',
+				description: 'Save the selected version as the current markup',
+				action: 'Restore a plugin setting markup version',
+			},
+			{
+				name: 'Start Preview',
+				value: 'startPreview',
+				description: 'Request a reduced image of the saved layout',
+				action: 'Start a plugin setting preview',
 			},
 			{
 				name: 'Update Data',
@@ -110,10 +142,21 @@ export const pluginSettingProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['pluginSetting'],
-				operation: ['getData', 'getHealthAndLogs', 'getMergeVariables', 'updateData'],
+				operation: [
+					'getData',
+					'getHealthAndLogs',
+					'getMarkupVersion',
+					'getMergeVariables',
+					'getPreview',
+					'listMarkupVersions',
+					'restoreMarkupVersion',
+					'startPreview',
+					'updateData',
+				],
 			},
 		},
-		description: 'Numeric Plugin Setting ID or UUID, which can be supplied with an n8n expression',
+		description:
+			'Use a numeric ID when possible. Version and preview operations omit UUIDs from the output because they can authorize Webhook writes.',
 	},
 	{
 		displayName: 'Plugin Setting ID',
@@ -124,6 +167,87 @@ export const pluginSettingProperties: INodeProperties[] = [
 		placeholder: '123',
 		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getTimeline'] } },
 		description: 'Numeric ID returned by Plugin Setting List. The timeline requires a numeric ID.',
+	},
+	{
+		displayName: 'Markup Size',
+		name: 'versionSize',
+		type: 'options',
+		options: versionSizes,
+		default: 'markup_full',
+		required: true,
+		displayOptions: {
+			show: {
+				resource: ['pluginSetting'],
+				operation: ['listMarkupVersions', 'getMarkupVersion', 'restoreMarkupVersion'],
+			},
+		},
+		description: 'Each size has a separate version history',
+	},
+	{
+		displayName: 'Version ID',
+		name: 'versionId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['pluginSetting'],
+				operation: ['getMarkupVersion', 'restoreMarkupVersion'],
+			},
+		},
+		description: 'Positive integer from List Markup Versions for this Plugin Setting and size',
+	},
+	{
+		displayName: 'Compare to Version ID',
+		name: 'compareTo',
+		type: 'string',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getMarkupVersion'] } },
+		description: 'Leave empty to compare with the previous version',
+	},
+	{
+		displayName:
+			'Restore replaces the current content for this size and saves a new version. Back up the current content first. Each retry can create another version.',
+		name: 'restoreMarkupVersionNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['restoreMarkupVersion'] } },
+	},
+	{
+		displayName: 'Preview Size',
+		name: 'previewSize',
+		type: 'options',
+		options: previewSizes,
+		default: 'markup_full',
+		required: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['startPreview'] } },
+	},
+	{
+		displayName: 'Device Model',
+		name: 'deviceModel',
+		type: 'string',
+		default: '',
+		placeholder: 'v2',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['startPreview'] } },
+		description: 'Model key such as v2 for TRMNL X. Leave empty for the standard preview.',
+	},
+	{
+		displayName:
+			'Each preview uses the shared hourly render allowance. Use Get Preview with the returned job ID to check the result.',
+		name: 'startPreviewNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['startPreview'] } },
+	},
+	{
+		displayName: 'Job ID',
+		name: 'jobId',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getPreview'] } },
+		description:
+			'Use data.job_id from Start Preview. If data.status is pending, wait before checking again. The completed PNG is in binary.data.',
 	},
 	{
 		displayName: 'Log Level',

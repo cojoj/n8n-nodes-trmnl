@@ -91,9 +91,11 @@ function getRetryAfter(error: unknown): string | undefined {
 
 	const normalized = String(retryAfter).trim();
 
-	return normalized && normalized.length <= 100 && !/[\r\n]/.test(normalized)
-		? normalized
-		: undefined;
+	// Only reflect a delay or a canonical HTTP date in execution output.
+	if (/^\d{1,15}$/.test(normalized)) return normalized;
+	if (normalized.length !== 29) return undefined;
+	const date = new Date(normalized);
+	return date.toUTCString() === normalized ? normalized : undefined;
 }
 
 function getNetworkErrorCode(error: unknown): string | undefined {
@@ -109,6 +111,20 @@ function describeRetryAfter(retryAfter: string): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
+	if (context.resource === 'pluginSetting') {
+		switch (context.operation) {
+			case 'startPreview':
+				return 'TRMNL rejected the preview. Check the Device Model key and Preview Size.';
+			case 'getPreview':
+				return 'TRMNL could not render the preview. Use Get Details to check that the selected size has saved markup. Check the plugin data.';
+			case 'restoreMarkupVersion':
+				return 'TRMNL could not restore this version. Check the size and version ID. Read-only recipe installations cannot be changed.';
+			case 'listMarkupVersions':
+			case 'getMarkupVersion':
+				return 'Check the markup size. All version IDs must belong to this Plugin Setting and size.';
+		}
+	}
+
 	if (context.resource === 'pluginSetting' && context.operation === 'getData') {
 		return 'TRMNL could not return data for this Plugin Setting. Get Data requires a native plugin. For a private plugin, use Get Merge Variables. For stored Webhook content, use Private Plugin → Get Content.';
 	}
@@ -144,6 +160,12 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.operation === 'startPreview') {
+		return 'The preview may already count against the hourly render allowance. Check before starting another job.';
+	}
+	if (context.operation === 'restoreMarkupVersion') {
+		return 'TRMNL may have saved a new version. Check List Markup Versions before retrying.';
+	}
 	let check = 'Check the current state in TRMNL';
 	if (context.resource === 'playlistItem') {
 		if (context.operation === 'replaceSchedule' || context.operation === 'clearSchedule')
@@ -196,6 +218,9 @@ function getApiErrorMessage(
 		) {
 			return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Use a scoped trmnl_ key with read access to this ${context.target}. Legacy user_ keys may not support this operation.`;
 		}
+		if (context.operation === 'startPreview') {
+			return 'TRMNL denied the preview request (HTTP 403). Check the key permissions for this Plugin Setting.';
+		}
 		const capability = !context.write
 			? 'read'
 			: context.resource === 'device'
@@ -206,6 +231,10 @@ function getApiErrorMessage(
 
 	if (statusCode === 403 && context.credentialBoundary === 'privatePlugin') {
 		return 'TRMNL denied Private Plugin access (HTTP 403). Check Developer edition and the Webhook strategy for this plugin.';
+	}
+
+	if (statusCode === 410 && context.operation === 'getPreview') {
+		return 'The preview job expired or does not exist (HTTP 410). Check the Job ID or start a new preview.';
 	}
 
 	if (statusCode === 404) {
@@ -299,12 +328,8 @@ async function requestWithErrorHandling(
 	try {
 		return await request();
 	} catch (error) {
-		if (error instanceof NodeOperationError) {
-			throw new NodeOperationError(executeFunctions.getNode(), error, {
-				itemIndex: context.itemIndex,
-			});
-		}
-
+		// The HTTP helper can wrap upstream text in a NodeOperationError.
+		// Local validation runs before this request boundary.
 		throw createTrmnlApiError(executeFunctions, error, context);
 	}
 }
@@ -366,19 +391,47 @@ export async function trmnlAccountApiRequest(
 		{ ...context, credentialBoundary: 'accountApi' },
 	);
 	if (isValidResponse && !isValidResponse(response)) {
-		const { itemIndex, operation, operationLabel, resource } = context;
-		throw buildTrmnlApiError(
-			this,
-			itemIndex,
-			`TRMNL returned an invalid response while ${operationLabel}.${context.write ? ' ' + writeGuidance(context) : ''}`,
-			{
-				operation,
-				operationLabel,
-				resource,
-			},
-		);
+		throw invalidAccountResponse(this, context);
 	}
 	return response;
+}
+
+function invalidAccountResponse(
+	ctx: IExecuteFunctions,
+	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+): NodeApiError {
+	const { itemIndex, operation, operationLabel, resource } = context;
+	return buildTrmnlApiError(
+		ctx,
+		itemIndex,
+		`TRMNL returned an invalid response while ${operationLabel}.${context.write ? ' ' + writeGuidance(context) : ''}`,
+		{ operation, operationLabel, resource },
+	);
+}
+
+// Keep response headers and unvalidated fields out of workflow items.
+export async function requestAccountData<T>(
+	ctx: IExecuteFunctions,
+	options: IHttpRequestOptions,
+	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+	parse: (status: number, data: unknown) => T | undefined,
+): Promise<T> {
+	const result = asRecord(
+		await trmnlAccountApiRequest.call(
+			ctx,
+			{
+				...options,
+				disableFollowRedirect: true,
+				returnFullResponse: true,
+			},
+			context,
+		),
+	);
+	const status = result?.statusCode;
+	if (typeof status !== 'number') throw invalidAccountResponse(ctx, context);
+	const data = parse(status, asRecord(result?.body)?.data);
+	if (data === undefined) throw invalidAccountResponse(ctx, context);
+	return data;
 }
 
 export async function trmnlPrivatePluginApiRequest(
