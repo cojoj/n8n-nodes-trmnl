@@ -20,7 +20,7 @@ export class TrmnlAccountApi implements ICredentialType {
 	properties: INodeProperties[] = [
 		{
 			displayName:
-				'Grant read for queries and Markup Render, content for plugin and playlist changes, or devices for sleep controls. The test only lists devices.',
+				'Grant read for queries and Markup Render, content for plugin and playlist changes, or devices for sleep controls. Save From Device needs read and content by default. The test only lists devices.',
 			name: 'accountApiNotice',
 			type: 'notice',
 			default: '',

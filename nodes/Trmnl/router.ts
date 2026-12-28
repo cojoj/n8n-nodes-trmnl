@@ -33,6 +33,7 @@ import { getPreview, startPreview } from './actions/preview';
 import { getPrivatePluginContent, setPrivatePluginContent } from './actions/privatePlugin';
 import { recoverPlugin } from './actions/recovery';
 import { getRefresh, startRefresh } from './actions/refresh';
+import { savedPlaylist } from './actions/savedPlaylist';
 
 export async function routeTrmnlOperation(
 	this: IExecuteFunctions,
@@ -86,6 +87,10 @@ async function routeJsonOperation(
 
 	if (resource === 'device' && operation === 'updateSleepMode') {
 		return [await updateDeviceSleepMode.call(this, itemIndex)];
+	}
+
+	if (resource === 'savedPlaylist') {
+		return await savedPlaylist.call(this, itemIndex, operation);
 	}
 
 	if (resource === 'playlistItem' && operation === 'list') {

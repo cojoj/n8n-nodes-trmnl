@@ -43,6 +43,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk |
+| TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -59,7 +60,7 @@ examine the possible side effects. Leave it off for **Start Refresh** and
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
   A developer license is required. Use this key for Markup Render, Device,
-  Playlist Item, and compatible Plugin Setting operations. Use Private Plugin
+  Playlist Item, Saved Playlist, and compatible Plugin Setting operations. Use Private Plugin
   Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
 - **TRMNL Polling Header Auth API** stores the custom header name and value used
   to authenticate incoming Polling requests. Configure the same pair in TRMNL.
@@ -73,11 +74,12 @@ intentionally make it public.
 Use a scoped `trmnl_` key. Legacy `user_` keys still work on the endpoints
 that TRMNL permits. Give the key access to the selected device or plugin.
 
-| Operation                                                              | Required capability |
-| ---------------------------------------------------------------------- | ------------------- |
-| Device list, other reads, and Markup Render                            | `read`              |
-| Playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`           |
-| Update Sleep Mode                                                      | `devices`           |
+| Operation                                                                    | Required capability  |
+| ---------------------------------------------------------------------------- | -------------------- |
+| Device list, other reads, and Markup Render                                  | `read`               |
+| Save From Device with the default overwrite protection                       | `read` and `content` |
+| Other playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`            |
+| Update Sleep Mode                                                            | `devices`            |
 
 The credential test lists devices without requesting your profile. When
 TRMNL returns a recognized message that only reports missing `read` access,
@@ -228,6 +230,59 @@ Each write returns one confirmation with the TRMNL result under
 `response.data`. A failed request can leave changes on TRMNL. Check
 **List by Device** or **Get Schedule** before you retry. Playlist changes
 affect future screen selection. They do not force a device refresh.
+
+## Save and switch playlists
+
+Select **Saved Playlist** with a **TRMNL Account API** credential. Use the
+numeric device ID from **Device → List**. Turn off **Retry On Fail** for all
+writes. Check the target of each input item before you run the node.
+
+- **Save From Device** stores the current playlist, including schedules,
+  appearance and mashups. Use a unique name of up to 80 characters. An
+  account can hold 50 saved playlists. The node checks **List** for a name
+  conflict unless you select **Allow Overwrite**. Grant `read` for the
+  check and `content` for the save. If the check fails, the node sends no
+  save request for that input item. TRMNL replaces a saved copy with the
+  same name. The check and the write are separate requests. Avoid concurrent
+  saves with the same name. If TRMNL returns an ID seen during the check,
+  the node reports a possible overwrite. Inspect **List** before you retry.
+- **List** returns one item per saved copy, newest first. The output includes
+  `id`, `name`, `item_count`, `created_at` and `updated_at`. An empty list
+  returns no items. Use `{{ $json.id }}` from **Save From Device** or a
+  single selected list item as **Saved Playlist ID**.
+- **Restore to Device** requires **Confirm Restore**. This replaces the
+  device playlist and uses the hourly render allowance. TRMNL can save
+  changes back to the previous saved playlist and skip deleted plugins.
+  Back up the target first. The result `queued: true` only confirms that
+  TRMNL accepted the request. Wait and check **Playlist Item → List by
+  Device** for up to two minutes. Even if you restore the same playlist,
+  TRMNL can assign new playlist item IDs. After a restore or a scheduled
+  switch, get the current IDs from **List by Device** before you change
+  an item. Update any fixed item IDs in your workflows.
+- **Delete** requires **Confirm Delete**. It deletes the saved copy and
+  its switches on all devices. The current device playlists stay in place.
+
+### Switch playlists automatically
+
+**Create Switch** schedules a saved playlist on a device. Select weekdays
+for **Weekly**. For **Yearly**, supply a start date and a return date in
+`YYYY-MM-DD` format. TRMNL repeats the month and day. Weekly switches wait
+during the yearly period. The weekly playlist returns at the switch time
+on the return date.
+
+Use `HH:MM` in the TRMNL account time zone. The first change occurs at the
+next scheduled time. For example, schedule a work playlist on Monday at
+08:00 and a weekend playlist on Friday at 18:00. Changes to the active
+playlist can update its saved copy when TRMNL switches away from it.
+
+**List Switches** returns one item per switch, including the device ID
+and the switch ID. Check `next_switch_at` when available. To remove one
+schedule, use **Delete Switch** with its `device_id` and `id` and turn on
+**Confirm Delete Switch**. The device keeps its current playlist.
+
+If TRMNL does not confirm a write, check the device, saved playlists or
+switches before sending another request. See the
+[TRMNL saved playlists guide](https://help.trmnl.com/en/articles/18636646-saved-playlists).
 
 ## Diagnose a plugin
 

@@ -27,20 +27,23 @@ export function isDevicePlaylist(rows: unknown, deviceId: number): boolean {
 	return true;
 }
 
-function isTime(value: unknown): boolean {
+export function isTime(value: unknown): value is string {
 	return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
-function isWindow(value: unknown): boolean {
-	if (!isObject(value)) return false;
-	const days = value.week_days;
+export function isWeek(days: unknown): days is number[] {
 	return (
 		isDefinedArray(days) &&
 		days.length > 0 &&
+		days.length <= 7 &&
 		days.every((day) => typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6) &&
-		new Set(days).size === days.length &&
-		isTime(value.start_time) &&
-		isTime(value.end_time)
+		new Set(days).size === days.length
+	);
+}
+
+function isWindow(value: unknown): boolean {
+	return (
+		isObject(value) && isWeek(value.week_days) && isTime(value.start_time) && isTime(value.end_time)
 	);
 }
 

@@ -6,6 +6,7 @@ import { markupFields, markupOperation } from './markup';
 import { playlistItemProperties } from './playlistItem';
 import { pluginSettingProperties } from './pluginSetting';
 import { privatePluginFields, privatePluginOperation } from './privatePlugin';
+import { savedPlaylistProperties } from './savedPlaylist';
 
 const resourceProperty: INodeProperties = {
 	displayName: 'Resource',
@@ -34,6 +35,7 @@ const resourceProperty: INodeProperties = {
 			name: 'Private Plugin',
 			value: 'privatePlugin',
 		},
+		{ name: 'Saved Playlist', value: 'savedPlaylist' },
 	],
 	default: 'privatePlugin',
 };
@@ -44,6 +46,7 @@ export const trmnlProperties: INodeProperties[] = [
 	...deviceProperties,
 	...playlistItemProperties,
 	...pluginSettingProperties,
+	...savedPlaylistProperties,
 	{
 		displayName: 'Timeline Date',
 		name: 'timelineDate',

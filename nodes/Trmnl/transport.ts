@@ -111,6 +111,14 @@ function describeRetryAfter(retryAfter: string): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
+	if (context.resource === 'savedPlaylist') {
+		if (context.operation === 'saveFromDevice')
+			return 'Check the playlist name and the account limit of 50 saved playlists.';
+		if (context.operation === 'createSwitch')
+			return 'Check the switch days, dates and time. Make sure saved playlists are enabled in TRMNL.';
+		if (context.operation === 'restoreToDevice')
+			return 'A restore may still be running, or the playlist may contain too many items. Check List by Device.';
+	}
 	if (context.resource === 'pluginSetting') {
 		switch (context.operation) {
 			case 'enableDebugLogs':
@@ -168,6 +176,15 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.resource === 'savedPlaylist') {
+		if (context.operation === 'restoreToDevice')
+			return 'The restore may already be queued. Wait up to two minutes and check Playlist Item List by Device.';
+		const check =
+			context.operation === 'createSwitch' || context.operation === 'deleteSwitch'
+				? 'List Switches'
+				: 'Saved Playlist List';
+		return 'TRMNL may have applied the change. Check ' + check + ' before sending another request.';
+	}
 	if (context.operation === 'resetHealth') {
 		return 'Check Get Health & Logs before sending another reset.';
 	}
@@ -195,6 +212,16 @@ function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'opera
 	return 'TRMNL may have applied the change. ' + check + ' before retrying.';
 }
 
+const SAVE_NOT_SENT = ' No save request was sent for this item. Leave Retry On Fail off.';
+
+function isPlaylistNameCheck(
+	context: Pick<TrmnlApiRequestContext, 'resource' | 'operation' | 'write'>,
+): boolean {
+	return (
+		context.resource === 'savedPlaylist' && context.operation === 'saveFromDevice' && !context.write
+	);
+}
+
 function getApiErrorMessage(
 	context: TrmnlApiRequestContext,
 	statusCode: number | undefined,
@@ -215,6 +242,30 @@ function getApiErrorMessage(
 		}
 	}
 
+	if (isPlaylistNameCheck(context)) {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		if (statusCode === 403) {
+			return (
+				'TRMNL denied the playlist name check (HTTP 403). Grant read access for the check and content access for the save.' +
+				SAVE_NOT_SENT
+			);
+		}
+		if (statusCode === 401) {
+			return (
+				'TRMNL Account API authentication failed during the playlist name check. Check the Account API credential.' +
+				SAVE_NOT_SENT
+			);
+		}
+		if (statusCode === 429) {
+			return (
+				'TRMNL rate limit reached during the playlist name check.' +
+				SAVE_NOT_SENT +
+				(retryAfter ? describeRetryAfter(retryAfter) : ' Wait before trying again.')
+			);
+		}
+		return 'The saved playlist name check failed' + status + '.' + SAVE_NOT_SENT;
+	}
+
 	if (statusCode === 401) {
 		if (context.credentialBoundary === 'accountApi') {
 			return `TRMNL Account API authentication failed while ${context.operationLabel}. Check the TRMNL Account API credential and developer access.`;
@@ -228,6 +279,12 @@ function getApiErrorMessage(
 	}
 
 	if (statusCode === 403 && context.credentialBoundary === 'accountApi') {
+		if (context.resource === 'savedPlaylist' && context.operation === 'saveFromDevice') {
+			return 'TRMNL denied the playlist save (HTTP 403). Check content access and permission to use this device.';
+		}
+		if (context.resource === 'savedPlaylist') {
+			return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Check the saved playlist permissions and device access for this Account API key.`;
+		}
 		if (
 			(context.resource === 'pluginSetting' &&
 				['getHealthAndLogs', 'getMergeVariables', 'getTimeline'].includes(context.operation)) ||
@@ -283,6 +340,9 @@ function getApiErrorMessage(
 			retryGuidance = ' Leave Retry On Fail off. Check the plugin before sending another request.';
 		}
 
+		if (context.resource === 'savedPlaylist' && context.write) {
+			retryGuidance = ' Leave Retry On Fail off. ' + writeGuidance(context);
+		}
 		return `TRMNL rate limit reached while ${context.operationLabel}.${
 			retryAfter ? describeRetryAfter(retryAfter) : ''
 		} No automatic retry was attempted.${retryGuidance}`;
@@ -380,39 +440,45 @@ export function getTrmnlApiErrorContext(error: unknown): TrmnlApiErrorContext | 
 	return (error as NodeApiError & { trmnlContext?: TrmnlApiErrorContext }).trmnlContext;
 }
 
-export async function trmnlAccountApiRequest(
-	this: IExecuteFunctions,
-	options: IHttpRequestOptions,
-	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
-	isValidResponse?: (response: unknown) => boolean,
-): Promise<unknown> {
+export async function resolveAccountCredential(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+): Promise<ICredentialsDecrypted> {
 	// The HTTP helper uses item zero unless it receives the resolved credential.
 	let data: ICredentialDataDecryptedObject;
 	try {
-		data = await this.getCredentials<ICredentialDataDecryptedObject>(
-			'trmnlAccountApi',
-			context.itemIndex,
-		);
+		data = await ctx.getCredentials<ICredentialDataDecryptedObject>('trmnlAccountApi', itemIndex);
 	} catch {
 		throw new NodeOperationError(
-			this.getNode(),
+			ctx.getNode(),
 			'Could not resolve the TRMNL Account API credential for this item.',
-			{ itemIndex: context.itemIndex },
+			{ itemIndex },
 		);
 	}
 	if (typeof data?.apiKey !== 'string' || !data.apiKey.trim()) {
 		throw new NodeOperationError(
-			this.getNode(),
+			ctx.getNode(),
 			'The TRMNL Account API key is missing for this item.',
-			{ itemIndex: context.itemIndex },
+			{ itemIndex },
 		);
 	}
-	const credentialsDecrypted: ICredentialsDecrypted = {
+	return {
 		id: 'resolved-per-item',
 		name: 'Resolved TRMNL Account credential',
 		type: 'trmnlAccountApi',
 		data,
 	};
+}
+
+export async function trmnlAccountApiRequest(
+	this: IExecuteFunctions,
+	options: IHttpRequestOptions,
+	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+	isValidResponse?: (response: unknown) => boolean,
+	resolved?: ICredentialsDecrypted,
+): Promise<unknown> {
+	const credentialsDecrypted =
+		resolved ?? (await resolveAccountCredential(this, context.itemIndex));
 	const response = await requestWithErrorHandling(
 		this,
 		async () =>
@@ -439,10 +505,15 @@ function invalidAccountResponse(
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): NodeApiError {
 	const { itemIndex, operation, operationLabel, resource } = context;
+	const guidance = isPlaylistNameCheck(context)
+		? SAVE_NOT_SENT
+		: context.write
+			? ' ' + writeGuidance(context)
+			: '';
 	return buildTrmnlApiError(
 		ctx,
 		itemIndex,
-		`TRMNL returned an invalid response while ${operationLabel}.${context.write ? ' ' + writeGuidance(context) : ''}`,
+		`TRMNL returned an invalid response while ${operationLabel}.${guidance}`,
 		{ operation, operationLabel, resource },
 	);
 }
@@ -453,6 +524,7 @@ export async function requestAccountData<T>(
 	options: IHttpRequestOptions,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 	parse: (status: number, data: unknown, body: unknown) => T | undefined,
+	resolved?: ICredentialsDecrypted,
 ): Promise<T> {
 	const result = asRecord(
 		await trmnlAccountApiRequest.call(
@@ -463,6 +535,8 @@ export async function requestAccountData<T>(
 				returnFullResponse: true,
 			},
 			context,
+			undefined,
+			resolved,
 		),
 	);
 	const status = result?.statusCode;

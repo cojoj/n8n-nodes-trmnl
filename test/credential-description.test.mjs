@@ -184,6 +184,7 @@ describe('TRMNL credential descriptions', () => {
 		assert.ok(accountNotice);
 		assert.equal(accountNotice.type, 'notice');
 		assert.match(accountNotice.displayName, /read.*content.*devices/);
+		assert.match(accountNotice.displayName, /Save From Device.*read and content/);
 		assert.match(accountNotice.displayName, /only lists devices/);
 		assert.ok(accountApiKey);
 		assert.equal(accountApiKey.typeOptions.password, true);
