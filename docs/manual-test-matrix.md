@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40 through MT-45. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40 through MT-48. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -195,6 +195,9 @@ Use a test transport that records synthetic requests for these checks.
 | MT-43 | Plugin Setting → Enable Debug Logs | Use a disposable private plugin with a public test source. Check the 24-hour expiry. Refresh the plugin. Use Get Health & Logs with All and Debug. The activation entry can arrive later at level Info. Wait between reads and limit the number of checks. Do not repeat the write to check for a log entry. Keep log content private. |
 | MT-44 | Plugin Setting → Reset Health | Use an unreachable test source on an isolated disposable plugin. Refresh once and verify a nonzero error count. Restore the source. Reset Health and check the zero count with an independent read. Refresh again to verify recovery. |
 | MT-45 | Plugin Setting → Clear State | Use a disposable plugin with a saved test value in `trmnl.state`. Confirm the clear. Check that the test value is absent and that the plugin data and settings remain. Delete the test plugin and verify playlist cleanup against the backup. |
+| MT-46 | Saved Playlist → Save From Device, List and Delete | Back up the device playlists, schedules, saved playlists and switches. Save under a unique name. Compare the ID and count with a separate read. Confirm that a duplicate name stops the write. Delete only the test copy after all checks. Verify cleanup against the backup. |
+| MT-47 | Saved Playlist → Create Switch, List Switches and Delete Switch | Schedule weekly and yearly switches well in the future. Compare IDs, weekdays, dates and times with an independent read. Delete the test switches before either runs. Verify that every original switch remains. |
+| MT-48 | Saved Playlist → Restore to Device | Use a device where replacement of playlist items is safe. Confirm a restore of its own saved copy. Verify that the result says queued. Check order, settings, appearance and schedules with independent reads for up to two minutes. Compare items by position and content reference. Record any item ID changes. Check the forecast and playlist coverage after the restore. A queued restore does not confirm a screen update. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

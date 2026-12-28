@@ -14,7 +14,14 @@ describe('TRMNL node description', () => {
 			light: 'file:trmnl.svg',
 			dark: 'file:trmnl.dark.svg',
 		});
-		for (const label of ['Device', 'Markup', 'Playlist Item', 'Plugin Setting', 'Private Plugin']) {
+		for (const label of [
+			'Device',
+			'Markup',
+			'Playlist Item',
+			'Plugin Setting',
+			'Private Plugin',
+			'Saved Playlist',
+		]) {
 			assert.match(subtitle, new RegExp(`\\b${label}\\b`));
 		}
 		assert.doesNotMatch(subtitle, /operation.*resource|resource.*operation/);
@@ -31,7 +38,7 @@ describe('TRMNL node description', () => {
 		assert.equal(accountCredential.required, true);
 		assert.deepEqual(accountCredential.displayOptions, {
 			show: {
-				resource: ['device', 'markup', 'playlistItem', 'pluginSetting'],
+				resource: ['device', 'markup', 'playlistItem', 'pluginSetting', 'savedPlaylist'],
 			},
 			hide: { markupAuthentication: ['none'] },
 		});

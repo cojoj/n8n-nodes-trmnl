@@ -120,6 +120,16 @@ confirmation. An expression cannot authorize it. Return only the debug log
 expiry or a success flag for the two HTTP 204 responses, plus the numeric
 plugin reference when available.
 
+Saved Playlist uses the Account API. Resolve the credential once per item
+so the name check and the save use the same account. The API has no atomic
+create-only operation. The default name check needs read access. Retain the
+IDs for that input item and report a possible overwrite if the save returns
+one of them. The write needs content access. Require a saved boolean for
+overwrite, restore and each type of deletion. Block automatic retries on
+writes. A successful restore response only acknowledges a queued job. Verify
+the device playlist separately. A saved copy can change when a device
+switches away from it.
+
 These surfaces are not part of the 1.0 contract:
 
 - Device Display API operations and routes that can advance playlist state
