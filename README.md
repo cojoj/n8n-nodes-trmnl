@@ -43,7 +43,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk |
-| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup |
+| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -72,11 +72,11 @@ intentionally make it public.
 Use a scoped `trmnl_` key. Legacy `user_` keys still work on the endpoints
 that TRMNL permits. Give the key access to the selected device or plugin.
 
-| Operation                                      | Required capability |
-| ---------------------------------------------- | ------------------- |
-| Device list, other reads, and Markup Render    | `read`              |
-| Playlist writes, Update Data, and Write Markup | `content`           |
-| Update Sleep Mode                              | `devices`           |
+| Operation                                                              | Required capability |
+| ---------------------------------------------------------------------- | ------------------- |
+| Device list, other reads, and Markup Render                            | `read`              |
+| Playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`           |
+| Update Sleep Mode                                                      | `devices`           |
 
 The credential test lists devices without requesting your profile. When
 TRMNL returns a recognized message that only reports missing `read` access,
@@ -260,6 +260,50 @@ use **Private Plugin → Get Content** with the Private Plugin credential.
 Logs and variables can contain private information. TRMNL can also return
 input before a transform and sensor readings. Check n8n execution retention
 before you run diagnostics. Do not pin or share sensitive output.
+
+## Review and restore saved markup
+
+Select **Plugin Setting** and a **TRMNL Account API** credential. Use the
+numeric ID from **List** when possible. The version and preview operations
+return this ID as `pluginSettingId`. They also accept a UUID but omit it
+from the output because it can authorize private plugin Webhook writes.
+If you use a UUID, supply it separately to each operation.
+
+Each size has its own version history. Source code, diffs, and preview
+images can contain private information. Limit access to saved executions.
+
+1. Use **List Markup Versions** for one size. TRMNL keeps the latest 30
+   versions, newest first. The node returns one item per input, even when
+   `data.versions` is empty.
+2. Use **Get Markup Version** with a version ID from that list. Check the
+   literal source in `data.content` and the unified diff in `data.diff`.
+   **Compare to Version ID** selects a different base version. Leave it
+   empty to compare with the previous version. The diff can be empty.
+3. Before you use **Restore Markup Version**, back up the current content.
+   Use an editable plugin and a key with `content` access. Restore saves
+   the selected content as a new version. The output shows the selected
+   `versionId` and the new `response.data.version_id`. Check the current
+   markup after a restore. If the request fails, check the history before
+   you retry. Each restore can add a version.
+
+## Preview a saved layout
+
+Use **Plugin Setting → Get Details** to check that the size has saved
+markup. A job can start successfully and then fail with HTTP 422 if the
+markup is missing.
+
+1. Use **Start Preview** once with the numeric Plugin Setting ID.
+   Select Full, Half Horizontal, Half Vertical, or Quadrant. Leave **Device Model** empty for the standard preview or
+   enter a model key such as `v2` for TRMNL X. Each request uses the hourly
+   render allowance shared with the dashboard and MCP.
+2. Add a **Wait** node, then **Get Preview**. Set **Plugin Setting ID or UUID**
+   to `{{ $json.pluginSettingId }}` and **Job ID** to `{{ $json.data.job_id }}`.
+3. Check `data.status` with an **If** node. For `pending`, go back to
+   **Wait** with a limit on the number of checks. Each **Get Preview**
+   checks the same job once. HTTP 410 means the job expired or is unknown.
+4. For `complete`, use the binary field `data` in the next node. The
+   reduced PNG is for layout checks. Save it if you need it again. A later
+   request can return HTTP 410. A preview does not refresh the device.
 
 ## Render Liquid markup
 

@@ -10,14 +10,27 @@ export function getNumericId(
 	itemIndex: number,
 	name: 'deviceId' | 'pluginSettingId' | 'playlistItemId',
 ): number {
-	const raw = executeFunctions.getNodeParameter(name, itemIndex);
+	const label = {
+		deviceId: 'Device ID',
+		pluginSettingId: 'Plugin Setting ID',
+		playlistItemId: 'Playlist Item ID',
+	}[name];
+	return requireNumericId(
+		executeFunctions,
+		itemIndex,
+		label,
+		executeFunctions.getNodeParameter(name, itemIndex),
+	);
+}
+
+export function requireNumericId(
+	executeFunctions: IExecuteFunctions,
+	itemIndex: number,
+	label: string,
+	raw: unknown,
+): number {
 	const id = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
 	if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
-		const label = {
-			deviceId: 'Device ID',
-			pluginSettingId: 'Plugin Setting ID',
-			playlistItemId: 'Playlist Item ID',
-		}[name];
 		throw new NodeOperationError(
 			executeFunctions.getNode(),
 			`${label} must be a positive integer.`,

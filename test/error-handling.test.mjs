@@ -496,3 +496,50 @@ describe('TRMNL API error handling', () => {
 		assert.equal(requests.length, 0);
 	});
 });
+
+describe('HTTP helper error sanitization', () => {
+	const parameters = {
+		resource: 'pluginSetting',
+		operation: 'startPreview',
+		pluginSettingId: '101',
+	};
+
+	it('does not expose raw HTTP helper errors even when n8n wraps them', async () => {
+		const { context } = createErrorContext({ parameters });
+		const httpError = new NodeOperationError(context.getNode(), 'sensitive upstream message');
+		const { error } = await captureApiError({ parameters, httpError });
+		assert.doesNotMatch(JSON.stringify(error), /sensitive/);
+		assert.match(error.message, /allowance/);
+		const continued = createErrorContext({ parameters, httpError, continueOnFail: true });
+		const [[item]] = await new Trmnl().execute.call(continued.context);
+		assert.doesNotMatch(JSON.stringify(item), /sensitive/);
+		assert.equal(item.json.operation, 'startPreview');
+		assert.equal(continued.requests.length, 1);
+	});
+
+	it('only reflects a valid delay or HTTP date in rate-limit errors', async () => {
+		const date = 'Wed, 21 Oct 2015 07:28:00 GMT';
+		for (const [value, expected] of [
+			[0, '0'],
+			['45', '45'],
+			[date, date],
+			['private-hint', undefined],
+			['10\nprivate-hint', undefined],
+			['Wed, 31 Feb 2015 07:28:00 GMT', undefined],
+			[-1, undefined],
+		]) {
+			const httpError = { statusCode: 429, response: { headers: { 'Retry-After': value } } };
+			const { context, requests } = createErrorContext({
+				parameters,
+				httpError,
+				continueOnFail: true,
+			});
+			const [[item]] = await new Trmnl().execute.call(context);
+			assert.equal(item.json.retryAfter, expected);
+			assert.doesNotMatch(JSON.stringify(item), /private-hint/);
+			assert.equal(requests.length, 1);
+			const { error } = await captureApiError({ parameters, httpError });
+			assert.doesNotMatch(JSON.stringify(error), /private-hint/);
+		}
+	});
+});

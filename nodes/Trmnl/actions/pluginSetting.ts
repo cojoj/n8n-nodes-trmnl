@@ -42,8 +42,35 @@ function getMarkupSize(executeFunctions: IExecuteFunctions, itemIndex: number): 
 	return value;
 }
 
+export function pluginParameter(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	name: string,
+	fallback = '',
+): unknown {
+	try {
+		return ctx.getNodeParameter(name, itemIndex, fallback);
+	} catch {
+		// Expression failures can include the resolved value or source expression.
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`Could not evaluate the ${name} parameter for this item.`,
+			{ itemIndex },
+		);
+	}
+}
+
+export function pluginTarget(ctx: IExecuteFunctions, itemIndex: number) {
+	const id = getPluginSettingId(ctx, itemIndex);
+	// A UUID can also authorize Webhook writes. Only forward numeric IDs.
+	return {
+		path: `/api/plugin_settings/${encodeURIComponent(id)}`,
+		reference: /^\d+$/.test(id) ? { pluginSettingId: id } : {},
+	};
+}
+
 function getPluginSettingId(executeFunctions: IExecuteFunctions, itemIndex: number): string {
-	const raw = executeFunctions.getNodeParameter('pluginSettingId', itemIndex);
+	const raw = pluginParameter(executeFunctions, itemIndex, 'pluginSettingId');
 	if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) {
 		return String(raw);
 	}

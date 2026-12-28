@@ -1,4 +1,4 @@
-import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
@@ -10,6 +10,7 @@ import {
 	getTimeline,
 } from './actions/diagnostics';
 import { renderMarkup } from './actions/markup';
+import { markupVersions } from './actions/markupVersions';
 import {
 	getPlaylistItemSchedule,
 	listPlaylistItemsByDevice,
@@ -28,16 +29,31 @@ import {
 	updatePluginSettingData,
 	writePluginSettingMarkup,
 } from './actions/pluginSetting';
+import { getPreview, startPreview } from './actions/preview';
 import { getPrivatePluginContent, setPrivatePluginContent } from './actions/privatePlugin';
 
 export async function routeTrmnlOperation(
 	this: IExecuteFunctions,
 	itemIndex: number,
 	callback?: AsyncCallback,
-): Promise<IDataObject[]> {
+): Promise<INodeExecutionData[]> {
 	const resource = this.getNodeParameter('resource', itemIndex) as string;
 	const operation = this.getNodeParameter('operation', itemIndex) as string;
 
+	if (resource === 'pluginSetting' && operation === 'getPreview') {
+		return [await getPreview.call(this, itemIndex)];
+	}
+	const results = await routeJsonOperation.call(this, itemIndex, resource, operation, callback);
+	return results.map((json) => ({ json }));
+}
+
+async function routeJsonOperation(
+	this: IExecuteFunctions,
+	itemIndex: number,
+	resource: string,
+	operation: string,
+	callback?: AsyncCallback,
+): Promise<IDataObject[]> {
 	if (resource === 'asyncPolling' && operation === 'sendCallback' && callback) {
 		return [await sendAsyncCallback.call(this, itemIndex, callback)];
 	}
@@ -119,6 +135,19 @@ export async function routeTrmnlOperation(
 
 	if (resource === 'pluginSetting' && operation === 'updateData') {
 		return [await updatePluginSettingData.call(this, itemIndex)];
+	}
+
+	if (resource === 'pluginSetting' && operation === 'startPreview') {
+		return [await startPreview.call(this, itemIndex)];
+	}
+
+	if (
+		resource === 'pluginSetting' &&
+		(operation === 'listMarkupVersions' ||
+			operation === 'getMarkupVersion' ||
+			operation === 'restoreMarkupVersion')
+	) {
+		return [await markupVersions.call(this, itemIndex, operation)];
 	}
 
 	if (resource === 'pluginSetting' && operation === 'readMarkup') {

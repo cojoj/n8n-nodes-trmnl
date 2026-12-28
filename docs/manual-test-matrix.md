@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, and MT-37. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -105,6 +105,8 @@ Do not send requests to cause a 429 response.
 | MT-33 | Device and Plugin Setting → Get Timeline outside the available history | Request tomorrow and an older date. For each successful read, compare the returned date with the requested day. If TRMNL substitutes another date, the node must return a safe error. Check Continue On Fail. |
 | MT-34 | Device → Get Logs with a shifted cursor | Get one entry with `data.more` set to true. Use the exact cursor with a limit of 20 and check that the previous event is absent. Repeat with the same event ID and add one millisecond to the timestamp. If TRMNL returns the previous event anywhere on the page, the node must return a safe error. |
 | MT-35 | Playlist Item → List by Device → Get Schedule | Compare the output IDs and schedules with independent API reads. Verify device ownership, order and item pairing. An empty list produces no items. |
+| MT-38 | Plugin Setting → List Markup Versions and Get Markup Version | Check an empty history. On a disposable target with two saves, check the newest ID first. Compare literal content and the diff with the saved versions. Check an explicit comparison ID. |
+| MT-39 | Plugin Setting → Start Preview and Get Preview | Select a size with saved markup and a valid model key. Start one job. Wait between checks and stop after a fixed number. Check the same job ID. Use Extract from File to read the PNG from binary field `data` on completion. Check that the preview JSON has no image data or Plugin Setting UUID. Record quota use separately from any device observations. |
 
 ## Playlist workflow regression checks
 
@@ -168,6 +170,7 @@ Use a test transport that records synthetic requests for these checks.
 | MT-24 | Device → Update Sleep Mode, then restore | Use 15-minute values that the settings UI can show. The Account API accepts integer minutes. Portal selectors cannot reliably show other minute values. The request contains only documented sleep fields. Device Get and the settings UI show the temporary value and the restored value. Device behavior is an optional result. |
 | MT-36 | Playlist Item → Replace Schedule and Clear Schedule | Back up the entire schedule. On an unrestricted test item, replace it with an all-day weekly window. Verify it with Get Schedule. Clear it and compare an independent read with the backup. Restore on failure. |
 | MT-37 | Playlist Item → Set Visibility in Bulk | Back up the playlist. Check that the selected device owns every item. Verify the returned IDs and visibility with a new list request. Restore any changes and compare with the original list. |
+| MT-40 | Plugin Setting → Restore Markup Version | Use a disposable plugin. Back up the current markup and record the saved IDs. Restore one earlier version. Check the new ID in the list and compare the current content with the selected version by a separate read. Restore the original content and verify it. Each restore adds history. Remove the disposable plugin and verify playlist cleanup. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.
