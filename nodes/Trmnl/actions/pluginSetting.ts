@@ -42,11 +42,15 @@ function getMarkupSize(executeFunctions: IExecuteFunctions, itemIndex: number): 
 	return value;
 }
 
+export function isPluginKey(value: unknown): value is string {
+	return typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value);
+}
+
 export function pluginParameter(
 	ctx: IExecuteFunctions,
 	itemIndex: number,
 	name: string,
-	fallback = '',
+	fallback: string | boolean = '',
 ): unknown {
 	try {
 		return ctx.getNodeParameter(name, itemIndex, fallback);

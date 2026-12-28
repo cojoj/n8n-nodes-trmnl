@@ -31,6 +31,7 @@ import {
 } from './actions/pluginSetting';
 import { getPreview, startPreview } from './actions/preview';
 import { getPrivatePluginContent, setPrivatePluginContent } from './actions/privatePlugin';
+import { getRefresh, startRefresh } from './actions/refresh';
 
 export async function routeTrmnlOperation(
 	this: IExecuteFunctions,
@@ -135,6 +136,14 @@ async function routeJsonOperation(
 
 	if (resource === 'pluginSetting' && operation === 'updateData') {
 		return [await updatePluginSettingData.call(this, itemIndex)];
+	}
+
+	if (resource === 'pluginSetting' && operation === 'startRefresh') {
+		return [await startRefresh.call(this, itemIndex)];
+	}
+
+	if (resource === 'pluginSetting' && operation === 'getRefresh') {
+		return [await getRefresh.call(this, itemIndex)];
 	}
 
 	if (resource === 'pluginSetting' && operation === 'startPreview') {
