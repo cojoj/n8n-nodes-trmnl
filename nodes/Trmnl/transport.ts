@@ -28,6 +28,7 @@ export type TrmnlApiRequestContext = {
 	resource: string;
 	target: string;
 	write?: boolean;
+	playlistCheck?: 'before' | 'after';
 };
 
 export type TrmnlApiErrorContext = Pick<
@@ -104,10 +105,10 @@ function getNetworkErrorCode(error: unknown): string | undefined {
 	return typeof code === 'string' && NETWORK_ERROR_CODES.has(code) ? code : undefined;
 }
 
-function describeRetryAfter(retryAfter: string): string {
+function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 	return /^\d+$/.test(retryAfter)
-		? ` Retry after ${retryAfter} seconds, as directed by the Retry-After header.`
-		: ` Retry at or after ${retryAfter}, as directed by the Retry-After header.`;
+		? ` ${action} after ${retryAfter} seconds, as directed by the Retry-After header.`
+		: ` ${action} at or after ${retryAfter}, as directed by the Retry-After header.`;
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
@@ -148,6 +149,9 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 	if (context.resource === 'pluginSetting' && context.operation === 'updateData') {
 		return 'TRMNL cannot modify data for this Plugin Setting. The setting may not support Account API data updates.';
 	}
+
+	if (context.resource === 'playlistItem' && context.operation === 'reorder')
+		return 'Check List by Device. Supply all current playlist item IDs in the required order.';
 
 	if (context.resource === 'playlistItem' && context.operation === 'setVisibility') {
 		return 'TRMNL rejected this Playlist Item visibility change. The item may no longer support visibility updates.';
@@ -207,9 +211,30 @@ function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'opera
 	if (context.resource === 'playlistItem') {
 		if (context.operation === 'replaceSchedule' || context.operation === 'clearSchedule')
 			check = 'Use Get Schedule';
-		if (context.operation === 'setVisibilityInBulk') check = 'Use List by Device';
+		else check = 'Use List by Device';
 	}
 	return 'TRMNL may have applied the change. ' + check + ' before retrying.';
+}
+
+function playlistCheckGuidance(phase: 'before' | 'after'): string {
+	return phase === 'before'
+		? 'No edit was sent for this item. Leave Retry On Fail off.'
+		: 'The edit may have been applied. Check List by Device before sending another request. Leave Retry On Fail off.';
+}
+
+function playlistReadAdvice(status: number | undefined, retryAfter: string | undefined): string {
+	if (status === undefined) return ' Check network connectivity.';
+	if (status === 401) return ' Check the TRMNL Account API credential.';
+	if (status === 403) return ' Check read access to the device.';
+	if (status === 404) return ' Check the device ID.';
+	if (status === 429) {
+		const wait = retryAfter
+			? describeRetryAfter(retryAfter, 'Check the playlist')
+			: ' Wait before checking the playlist again.';
+		return ' TRMNL rate limit reached.' + wait;
+	}
+	if (status >= 500) return ' The TRMNL service failed. Check the playlist later.';
+	return '';
 }
 
 const SAVE_NOT_SENT = ' No save request was sent for this item. Leave Retry On Fail off.';
@@ -240,6 +265,18 @@ function getApiErrorMessage(
 			default:
 				return `TRMNL did not confirm the callback${statusCode ? ' (HTTP ' + statusCode + ')' : ''}. Do not retry this one-time URL.`;
 		}
+	}
+
+	if (context.playlistCheck) {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		return (
+			'TRMNL request failed while ' +
+			context.operationLabel +
+			status +
+			'. ' +
+			playlistCheckGuidance(context.playlistCheck) +
+			playlistReadAdvice(statusCode, retryAfter)
+		);
 	}
 
 	if (isPlaylistNameCheck(context)) {
@@ -301,6 +338,8 @@ function getApiErrorMessage(
 		if (context.operation === 'startPreview') {
 			return 'TRMNL denied the preview request (HTTP 403). Check the key permissions for this Plugin Setting.';
 		}
+		if (context.resource === 'playlistItem' && context.operation === 'removeFromDevice')
+			return 'TRMNL denied playlist item removal (HTTP 403). Check delete access and device permissions.';
 		const capability = !context.write
 			? 'read'
 			: context.resource === 'device'
@@ -340,7 +379,14 @@ function getApiErrorMessage(
 			retryGuidance = ' Leave Retry On Fail off. Check the plugin before sending another request.';
 		}
 
-		if (context.resource === 'savedPlaylist' && context.write) {
+		if (
+			(context.resource === 'savedPlaylist' ||
+				(context.resource === 'playlistItem' &&
+					['move', 'setDuration', 'reorder', 'addToDevice', 'removeFromDevice'].includes(
+						context.operation,
+					))) &&
+			context.write
+		) {
 			retryGuidance = ' Leave Retry On Fail off. ' + writeGuidance(context);
 		}
 		return `TRMNL rate limit reached while ${context.operationLabel}.${
@@ -505,11 +551,13 @@ function invalidAccountResponse(
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): NodeApiError {
 	const { itemIndex, operation, operationLabel, resource } = context;
-	const guidance = isPlaylistNameCheck(context)
-		? SAVE_NOT_SENT
-		: context.write
-			? ' ' + writeGuidance(context)
-			: '';
+	const guidance = context.playlistCheck
+		? ' ' + playlistCheckGuidance(context.playlistCheck)
+		: isPlaylistNameCheck(context)
+			? SAVE_NOT_SENT
+			: context.write
+				? ' ' + writeGuidance(context)
+				: '';
 	return buildTrmnlApiError(
 		ctx,
 		itemIndex,

@@ -9,7 +9,10 @@ function isDefinedArray(value: unknown): value is unknown[] {
 	return Array.isArray(value) && !value.includes(undefined);
 }
 
-export function isDevicePlaylist(rows: unknown, deviceId: number): boolean {
+export function isDevicePlaylist(
+	rows: unknown,
+	deviceId: number,
+): rows is Array<IDataObject & { id: number; device_id: number }> {
 	if (!Array.isArray(rows)) return false;
 	const ids = new Set<number>();
 	for (const row of rows) {

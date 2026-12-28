@@ -4,7 +4,6 @@ import { NodeOperationError } from 'n8n-workflow';
 import { isCalendarDate } from '../helpers/diagnostics';
 import { isTime, isWeek } from '../helpers/playlist';
 import {
-	accepted,
 	matchesSwitch,
 	playlistSwitch,
 	sameName,
@@ -12,7 +11,7 @@ import {
 	uniqueRows,
 } from '../helpers/savedPlaylist';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
-import { requireNumericId } from '../utils';
+import { accepted, requireNumericId } from '../utils';
 
 function copies(status: number, value: unknown, body: unknown) {
 	if (status !== 200 || !accepted(body)) return;

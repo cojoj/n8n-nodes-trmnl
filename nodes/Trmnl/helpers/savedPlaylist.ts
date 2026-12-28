@@ -1,19 +1,11 @@
 import type { IDataObject } from 'n8n-workflow';
 
-import { isObject } from '../utils';
+import { accepted } from '../utils';
 import { isCalendarDate, isTimestamp } from './diagnostics';
 import { isTime, isWeek } from './playlist';
 
 function isId(value: unknown): value is number {
 	return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-export function accepted(value: unknown): value is IDataObject {
-	return (
-		isObject(value) &&
-		value.error == null &&
-		(value.success === undefined || value.success === true)
-	);
 }
 
 export function sameName(a: string, b: string): boolean {

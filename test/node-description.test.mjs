@@ -78,11 +78,16 @@ describe('TRMNL node description', () => {
 		assert.deepEqual(
 			playlistItemOperation.options.map((option) => option.value),
 			[
+				'addToDevice',
 				'clearSchedule',
 				'getSchedule',
 				'list',
 				'listByDevice',
+				'move',
+				'removeFromDevice',
+				'reorder',
 				'replaceSchedule',
+				'setDuration',
 				'setVisibility',
 				'setVisibilityInBulk',
 			],
@@ -138,7 +143,10 @@ describe('TRMNL node description', () => {
 		assert.deepEqual(playlistItemId.displayOptions?.show?.operation, [
 			'clearSchedule',
 			'getSchedule',
+			'move',
+			'removeFromDevice',
 			'replaceSchedule',
+			'setDuration',
 			'setVisibility',
 		]);
 		assert.ok(visible);
@@ -194,7 +202,11 @@ describe('TRMNL node description', () => {
 		const { properties } = new Trmnl().description;
 		const pluginId = properties.find((property) => property.name === 'pluginId');
 		const pluginSettingUuid = properties.find((property) => property.name === 'pluginSettingUuid');
-		const pluginSettingId = properties.find((property) => property.name === 'pluginSettingId');
+		const pluginSettingId = properties.find(
+			(property) =>
+				property.name === 'pluginSettingId' &&
+				property.displayOptions?.show?.resource?.includes('pluginSetting'),
+		);
 
 		assert.ok(pluginId);
 		assert.equal(pluginId.type, 'string');

@@ -5,6 +5,14 @@ export function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function accepted(value: unknown): value is IDataObject {
+	return (
+		isObject(value) &&
+		value.error == null &&
+		(value.success === undefined || value.success === true)
+	);
+}
+
 export function getNumericId(
 	executeFunctions: IExecuteFunctions,
 	itemIndex: number,

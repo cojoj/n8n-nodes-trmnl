@@ -9,6 +9,7 @@ import {
 	getDevicePlaylistCoverage,
 	getTimeline,
 } from './actions/diagnostics';
+import { editPlaylist } from './actions/playlistEdit';
 import { renderMarkup } from './actions/markup';
 import { markupVersions } from './actions/markupVersions';
 import {
@@ -91,6 +92,17 @@ async function routeJsonOperation(
 
 	if (resource === 'savedPlaylist') {
 		return await savedPlaylist.call(this, itemIndex, operation);
+	}
+
+	if (
+		resource === 'playlistItem' &&
+		(operation === 'move' ||
+			operation === 'setDuration' ||
+			operation === 'addToDevice' ||
+			operation === 'removeFromDevice' ||
+			operation === 'reorder')
+	) {
+		return [await editPlaylist.call(this, itemIndex, operation)];
 	}
 
 	if (resource === 'playlistItem' && operation === 'list') {

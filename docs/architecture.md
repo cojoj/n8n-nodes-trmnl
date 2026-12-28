@@ -120,6 +120,15 @@ confirmation. An expression cannot authorize it. Return only the debug log
 expiry or a success flag for the two HTTP 204 responses, plus the numeric
 plugin reference when available.
 
+Playlist Item edits use a fixed device ID and a single resolved Account API
+credential for each input item. Move, Set Duration, Add to Device, Reorder
+and Remove From Device require read access for checks before and after the
+write. Validate membership before item writes and the complete ID set before
+Reorder. Compare the returned list order by item ID. Never use `row_order`
+as a position. These checks do not lock the playlist. Disable retries and
+redirects. Only a saved boolean can authorize removal. Keep the existing
+visibility and scheduling operations unchanged.
+
 Saved Playlist uses the Account API. Resolve the credential once per item
 so the name check and the save use the same account. The API has no atomic
 create-only operation. The default name check needs read access. Retain the
