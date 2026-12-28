@@ -16,6 +16,12 @@ export const playlistItemProperties: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Add to Device',
+				value: 'addToDevice',
+				description: 'Add an existing plugin setting to a device playlist',
+				action: 'Add a playlist item to a device',
+			},
+			{
 				name: 'Clear Schedule',
 				value: 'clearSchedule',
 				description: 'Remove time and date restrictions and turn off priority',
@@ -40,10 +46,34 @@ export const playlistItemProperties: INodeProperties[] = [
 				action: 'List playlist items by device',
 			},
 			{
+				name: 'Move',
+				value: 'move',
+				description: 'Move one item to a new position on its device',
+				action: 'Move a playlist item',
+			},
+			{
+				name: 'Remove From Device',
+				value: 'removeFromDevice',
+				description: 'Remove one item from the device playlist',
+				action: 'Remove a playlist item from a device',
+			},
+			{
+				name: 'Reorder',
+				value: 'reorder',
+				description: 'Set the complete item order for a device',
+				action: 'Reorder a device playlist',
+			},
+			{
 				name: 'Replace Schedule',
 				value: 'replaceSchedule',
 				description: 'Replace the weekly windows and dates of a playlist item',
 				action: 'Replace a playlist item schedule',
+			},
+			{
+				name: 'Set Duration',
+				value: 'setDuration',
+				description: 'Set the display time in seconds or use the device refresh rate',
+				action: 'Set playlist item duration',
 			},
 			{
 				name: 'Set Visibility',
@@ -67,7 +97,18 @@ export const playlistItemProperties: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: {
-			show: { resource: ['playlistItem'], operation: ['listByDevice', 'setVisibilityInBulk'] },
+			show: {
+				resource: ['playlistItem'],
+				operation: [
+					'addToDevice',
+					'listByDevice',
+					'move',
+					'removeFromDevice',
+					'reorder',
+					'setDuration',
+					'setVisibilityInBulk',
+				],
+			},
 		},
 		description: 'Numeric ID returned by the Device List operation',
 	},
@@ -81,7 +122,15 @@ export const playlistItemProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['playlistItem'],
-				operation: ['clearSchedule', 'getSchedule', 'replaceSchedule', 'setVisibility'],
+				operation: [
+					'clearSchedule',
+					'getSchedule',
+					'move',
+					'removeFromDevice',
+					'replaceSchedule',
+					'setDuration',
+					'setVisibility',
+				],
 			},
 		},
 		description: 'Positive numeric ID returned by the Playlist Item List operation',
@@ -95,7 +144,70 @@ export const playlistItemProperties: INodeProperties[] = [
 		placeholder: '[123, 456]',
 		description:
 			'JSON array of unique numeric playlist item IDs on this device. Send one input item for each batch.',
-		displayOptions: { show: { resource: ['playlistItem'], operation: ['setVisibilityInBulk'] } },
+		displayOptions: {
+			show: { resource: ['playlistItem'], operation: ['reorder', 'setVisibilityInBulk'] },
+		},
+	},
+	{
+		displayName: 'Position',
+		name: 'position',
+		type: 'number',
+		typeOptions: { minValue: 0 },
+		default: 0,
+		required: true,
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['move'] } },
+		description: 'Zero-based position in List by Device. Use 0 for the first item.',
+	},
+	{
+		displayName: 'Duration Mode',
+		name: 'durationMode',
+		type: 'options',
+		noDataExpression: true,
+		options: [
+			{ name: 'Set Seconds', value: 'seconds' },
+			{ name: 'Use Device Refresh Rate', value: 'device' },
+		],
+		default: 'seconds',
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['setDuration'] } },
+	},
+	{
+		displayName: 'Duration (Seconds)',
+		name: 'durationSeconds',
+		type: 'number',
+		typeOptions: { minValue: 1 },
+		default: 900,
+		required: true,
+		displayOptions: {
+			show: { resource: ['playlistItem'], operation: ['setDuration'], durationMode: ['seconds'] },
+		},
+		description: 'Seconds until the next check-in after the device shows this item',
+	},
+	{
+		displayName: 'Plugin Setting ID',
+		name: 'pluginSettingId',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['addToDevice'] } },
+		description: 'Numeric ID of an existing installation from Plugin Setting List',
+	},
+	{
+		displayName:
+			'Supply every item ID for this device exactly once, in the new order. Send one input item for the entire playlist.',
+		name: 'reorderNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['reorder'] } },
+	},
+	{
+		displayName: 'Confirm Removal',
+		name: 'confirmRemoveItem',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['removeFromDevice'] } },
+		description:
+			'Whether to remove one playlist item per input item. Back up the schedule and appearance first. A replacement can have a different item ID.',
 	},
 	{
 		displayName:

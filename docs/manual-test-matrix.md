@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40 through MT-48. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40 through MT-51. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -198,6 +198,9 @@ Use a test transport that records synthetic requests for these checks.
 | MT-46 | Saved Playlist → Save From Device, List and Delete | Back up the device playlists, schedules, saved playlists and switches. Save under a unique name. Compare the ID and count with a separate read. Confirm that a duplicate name stops the write. Delete only the test copy after all checks. Verify cleanup against the backup. |
 | MT-47 | Saved Playlist → Create Switch, List Switches and Delete Switch | Schedule weekly and yearly switches well in the future. Compare IDs, weekdays, dates and times with an independent read. Delete the test switches before either runs. Verify that every original switch remains. |
 | MT-48 | Saved Playlist → Restore to Device | Use a device where replacement of playlist items is safe. Confirm a restore of its own saved copy. Verify that the result says queued. Check order, settings, appearance and schedules with independent reads for up to two minutes. Compare items by position and content reference. Record any item ID changes. Check the forecast and playlist coverage after the restore. A queued restore does not confirm a screen update. |
+| MT-49 | Playlist Item → Add to Device | Back up all playlists, schedules, switches, saved copies and plugin settings. Create a disposable private plugin. Check for automatic placements first. Add the installation and verify the new item ID and device ID independently. Hide the test item. |
+| MT-50 | Playlist Item → Move, Set Duration and Reorder | Move the test entry to position 0. Set a duration and reset it to the device rate. Reorder all IDs with the test entry at another position. Keep the relative order of the original items. Check each result with an independent read. |
+| MT-51 | Playlist Item → Remove From Device | Confirm removal of the test entry only. Verify that the plugin installation remains. Delete the disposable plugin. Compare original IDs, order, appearance, duration, visibility, schedules, plugin settings, saved playlists and switches against the backup. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

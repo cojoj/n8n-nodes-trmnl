@@ -42,7 +42,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
-| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk |
+| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
@@ -78,6 +78,8 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | ---------------------------------------------------------------------------- | -------------------- |
 | Device list, other reads, and Markup Render                                  | `read`               |
 | Save From Device with the default overwrite protection                       | `read` and `content` |
+| Playlist Item → Move, Set Duration, Add to Device and Reorder                | `read` and `content` |
+| Playlist Item → Remove From Device                                           | `read` and `delete`  |
 | Other playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`            |
 | Update Sleep Mode                                                            | `devices`            |
 
@@ -230,6 +232,40 @@ Each write returns one confirmation with the TRMNL result under
 `response.data`. A failed request can leave changes on TRMNL. Check
 **List by Device** or **Get Schedule** before you retry. Playlist changes
 affect future screen selection. They do not force a device refresh.
+
+## Edit a device playlist
+
+Select **Playlist Item** and the **TRMNL Account API** credential. Use
+**Device → List** for the device ID and **List by Device** for current item
+IDs. Back up the playlist and schedules before you edit them. A restore or
+a scheduled switch can change item IDs. Leave **Retry On Fail** off.
+
+- **Move** takes an item ID and a zero-based **Position**. The default
+  is `0`, the first item in **List by Device**. The API field `row_order`
+  is an internal sort key.
+- **Set Duration** sets the time in whole seconds until the next check-in
+  after the device shows this item. The default is 900 seconds.
+  Choose **Use Device Refresh Rate** to clear the override. The output
+  then has `duration: null`.
+- **Add to Device** adds an existing plugin installation. Supply its numeric
+  **Plugin Setting ID** from **Plugin Setting → List**. Use the returned
+  `playlistItemId` for subsequent edits.
+- **Reorder** takes one input item with all current playlist item IDs in
+  the required order. Use a JSON array such as `[302, 301, 303]`. Include
+  each ID exactly once, including hidden items. Aggregate the rows from
+  **List by Device** before you call **Reorder**.
+- **Remove From Device** requires **Confirm Removal**. This removes one
+  playlist entry per input item and keeps the plugin installation. If you
+  add the plugin again, the new entry can have a different ID and settings.
+
+Each operation reads the selected device playlist, sends one write and
+checks the playlist again. The IDs and their order must match the requested
+change. An unexpected addition, removal or change in order fails the check.
+A successful edit returns `success: true`, `operation`,
+`deviceId` and the verified edit fields. If the last check fails, the edit
+can already be in effect. Check **List by Device** before you send another
+request. Avoid concurrent edits. A successful edit does not confirm a
+physical screen refresh.
 
 ## Save and switch playlists
 
