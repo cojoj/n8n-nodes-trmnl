@@ -5,11 +5,7 @@ import { previewSizes } from '../helpers/markupSizes';
 import { decodePreviewPng } from '../helpers/previewPng';
 import { requestAccountData } from '../transport';
 import { isObject } from '../utils';
-import { pluginParameter, pluginTarget } from './pluginSetting';
-
-function isKey(value: unknown): value is string {
-	return typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value);
-}
+import { isPluginKey, pluginParameter, pluginTarget } from './pluginSetting';
 
 export async function startPreview(
 	this: IExecuteFunctions,
@@ -22,7 +18,7 @@ export async function startPreview(
 	}
 	const raw = pluginParameter(this, itemIndex, 'deviceModel');
 	const model = typeof raw === 'string' ? raw.trim() : raw;
-	if (model !== '' && !isKey(model)) {
+	if (model !== '' && !isPluginKey(model)) {
 		throw new NodeOperationError(
 			this.getNode(),
 			'Enter a Device Model key or leave the field empty.',
@@ -45,7 +41,7 @@ export async function startPreview(
 			write: true,
 		},
 		(status, data) =>
-			status === 202 && isObject(data) && data.status === 'pending' && isKey(data.job_id)
+			status === 202 && isObject(data) && data.status === 'pending' && isPluginKey(data.job_id)
 				? data.job_id
 				: undefined,
 	);
@@ -58,7 +54,7 @@ export async function getPreview(
 ): Promise<INodeExecutionData> {
 	const { path, reference } = pluginTarget(this, itemIndex);
 	const jobId = pluginParameter(this, itemIndex, 'jobId');
-	if (!isKey(jobId)) {
+	if (!isPluginKey(jobId)) {
 		throw new NodeOperationError(this.getNode(), 'Use the Job ID from Start Preview.', {
 			itemIndex,
 		});

@@ -113,6 +113,10 @@ function describeRetryAfter(retryAfter: string): string {
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
 	if (context.resource === 'pluginSetting') {
 		switch (context.operation) {
+			case 'startRefresh':
+				return 'TRMNL rejected the plugin refresh. For a polling plugin, check that it has a polling URL.';
+			case 'getRefresh':
+				return 'TRMNL could not return this refresh result. Check the Plugin Setting and Refresh Job ID.';
 			case 'startPreview':
 				return 'TRMNL rejected the preview. Check the Device Model key and Preview Size.';
 			case 'getPreview':
@@ -160,6 +164,9 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.operation === 'startRefresh') {
+		return 'TRMNL may already have started the fetch or render. Check Get Health & Logs before starting another refresh.';
+	}
 	if (context.operation === 'startPreview') {
 		return 'The preview may already count against the hourly render allowance. Check before starting another job.';
 	}
@@ -218,6 +225,9 @@ function getApiErrorMessage(
 		) {
 			return `TRMNL denied access while ${context.operationLabel} (HTTP 403). Use a scoped trmnl_ key with read access to this ${context.target}. Legacy user_ keys may not support this operation.`;
 		}
+		if (context.operation === 'startRefresh') {
+			return 'TRMNL denied the refresh request (HTTP 403). Check the key permissions for this Plugin Setting.';
+		}
 		if (context.operation === 'startPreview') {
 			return 'TRMNL denied the preview request (HTTP 403). Check the key permissions for this Plugin Setting.';
 		}
@@ -233,6 +243,10 @@ function getApiErrorMessage(
 		return 'TRMNL denied Private Plugin access (HTTP 403). Check Developer edition and the Webhook strategy for this plugin.';
 	}
 
+	if (statusCode === 410 && context.operation === 'getRefresh') {
+		return 'The refresh result was already read, expired or does not exist (HTTP 410). Check the previous output, Refresh Job ID and Plugin Setting.';
+	}
+
 	if (statusCode === 410 && context.operation === 'getPreview') {
 		return 'The preview job expired or does not exist (HTTP 410). Check the Job ID or start a new preview.';
 	}
@@ -246,13 +260,21 @@ function getApiErrorMessage(
 	}
 
 	if (statusCode === 429) {
-		const retryGuidance = context.write
-			? ' Review the write for safe repeat behavior before enabling n8n Retry On Fail.'
-			: ' Use n8n Retry On Fail deliberately if repeating this read is appropriate.';
+		const retryGuidance =
+			context.operation === 'getRefresh'
+				? ' Leave Retry On Fail off. A completed result can only be read once.'
+				: context.write
+					? ' Review the write for safe repeat behavior before enabling n8n Retry On Fail.'
+					: ' Use n8n Retry On Fail deliberately if repeating this read is appropriate.';
 
 		return `TRMNL rate limit reached while ${context.operationLabel}.${
 			retryAfter ? describeRetryAfter(retryAfter) : ''
 		} No automatic retry was attempted.${retryGuidance}`;
+	}
+
+	if (context.operation === 'getRefresh') {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		return `Could not read the refresh result${status}. TRMNL may have removed the completed result. Check the previous output before retrying.`;
 	}
 
 	if (context.write) {
@@ -429,6 +451,11 @@ export async function requestAccountData<T>(
 	);
 	const status = result?.statusCode;
 	if (typeof status !== 'number') throw invalidAccountResponse(ctx, context);
+	// For requests that handle HTTP statuses here, n8n must not replay a 401
+	// during authentication or discard Retry-After when throwing a 429.
+	if (options.ignoreHttpStatusErrors && (status < 200 || status >= 300)) {
+		throw createTrmnlApiError(ctx, result, { ...context, credentialBoundary: 'accountApi' });
+	}
 	const data = parse(status, asRecord(result?.body)?.data);
 	if (data === undefined) throw invalidAccountResponse(ctx, context);
 	return data;

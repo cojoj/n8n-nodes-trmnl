@@ -100,9 +100,17 @@ contracts. They do not prove live TRMNL behavior.
 
 ## Side-Effect Boundaries
 
-You can set retries for read operations and Markup Render. Do not set automatic
+You can set retries for repeatable reads and Markup Render. Do not set automatic
 retries for write operations. If the software sends the same write more than
 one time, hosted state can change more than one time.
+
+Plugin Setting Start Refresh sends a single Account API request. TRMNL
+can call the configured polling URL or queue a render of the existing
+data. Only a pending fetch has a job ID. Get Refresh checks that job once.
+A completed result can disappear after one read. Do not retry Get Refresh
+automatically. Never fetch a polling URL from the API response. Keep logs opt-in and
+omit the URL from diagnostic output. A plugin refresh does not request
+a physical device check-in.
 
 These surfaces are not part of the 1.0 contract:
 

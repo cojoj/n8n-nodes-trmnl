@@ -43,14 +43,15 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk |
-| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview |
+| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
 
 Action operations do not have automatic retries. Use **Retry On Fail** only for
 temporary read errors or Markup Render. Before you use it for a write operation,
-examine the possible side effects.
+examine the possible side effects. Leave it off for **Start Refresh** and
+**Get Refresh**.
 
 ## Credentials
 
@@ -261,10 +262,40 @@ Logs and variables can contain private information. TRMNL can also return
 input before a transform and sensor readings. Check n8n execution retention
 before you run diagnostics. Do not pin or share sensitive output.
 
+## Refresh a plugin
+
+Use **Plugin Setting → Start Refresh** with the existing **TRMNL Account
+API** credential and the numeric ID from **List**. This sends one request
+per input item. A refresh uses the shared hourly render allowance. It
+does not wake a device or confirm that the screen changed.
+
+- For `data.status` equal to `queued`, TRMNL queues a render of the current
+  data. There is no job ID. Use **Get Health & Logs** to check the plugin.
+- For `pending`, TRMNL fetches the configured polling URL. Add a **Wait**
+  node, then use **Get Refresh**. Set **Plugin Setting ID or UUID** to
+  `{{ $json.pluginSettingId }}` and **Refresh Job ID** to
+  `{{ $json.data.job_id }}`. Each check reads the same job once.
+  If it is still pending, return to **Wait**. Limit the number of checks.
+  Save the first complete result. A second read can return HTTP 410,
+  even immediately after the first. An expired or unknown job also
+  returns HTTP 410. Use a single **Get Refresh** loop, then send its
+  output to all branches that need the result.
+- For `complete`, check `data.success`, `data.warning` and the expected
+  fields in `data.variables`. Use `data.schema` to check the types.
+  A failed transform can leave stale data. TRMNL can report
+  `success: true` even if the source returned a 404 error as text.
+  **Include Logs** adds fetch messages to `data.logs`. It defaults
+  to off. The node omits the polling URL field and removes HTTP URLs
+  from messages. Variables and logs can still contain private data.
+
+Do not loop back to **Start Refresh**. A second request can repeat a
+fetch, including a request to an n8n Polling trigger. If the result of a
+start request is uncertain, check **Get Health & Logs** before retrying.
+
 ## Review and restore saved markup
 
 Select **Plugin Setting** and a **TRMNL Account API** credential. Use the
-numeric ID from **List** when possible. The version and preview operations
+numeric ID from **List** when possible. The version, refresh and preview operations
 return this ID as `pluginSettingId`. They also accept a UUID but omit it
 from the output because it can authorize private plugin Webhook writes.
 If you use a UUID, supply it separately to each operation.

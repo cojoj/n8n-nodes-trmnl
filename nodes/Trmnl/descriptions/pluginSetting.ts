@@ -52,6 +52,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Get a plugin setting preview',
 			},
 			{
+				name: 'Get Refresh',
+				value: 'getRefresh',
+				description: 'Check a polling job once and return the fetch result when ready',
+				action: 'Get a plugin setting refresh result',
+			},
+			{
 				name: 'Get Timeline',
 				value: 'getTimeline',
 				description: 'Inspect check-ins for this plugin setting across devices',
@@ -86,6 +92,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				value: 'startPreview',
 				description: 'Request a reduced image of the saved layout',
 				action: 'Start a plugin setting preview',
+			},
+			{
+				name: 'Start Refresh',
+				value: 'startRefresh',
+				description: 'Ask TRMNL to fetch polling data or render the current data',
+				action: 'Start a plugin setting refresh',
 			},
 			{
 				name: 'Update Data',
@@ -148,15 +160,17 @@ export const pluginSettingProperties: INodeProperties[] = [
 					'getMarkupVersion',
 					'getMergeVariables',
 					'getPreview',
+					'getRefresh',
 					'listMarkupVersions',
 					'restoreMarkupVersion',
 					'startPreview',
+					'startRefresh',
 					'updateData',
 				],
 			},
 		},
 		description:
-			'Use a numeric ID when possible. Version and preview operations omit UUIDs from the output because they can authorize Webhook writes.',
+			'Use a numeric ID when possible. Version, refresh and preview operations omit UUIDs from the output because they can authorize Webhook writes.',
 	},
 	{
 		displayName: 'Plugin Setting ID',
@@ -248,6 +262,41 @@ export const pluginSettingProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getPreview'] } },
 		description:
 			'Use data.job_id from Start Preview. If data.status is pending, wait before checking again. The completed PNG is in binary.data.',
+	},
+	{
+		displayName:
+			'Start once per item. A polling plugin fetches its configured URL. Check a pending job with Get Refresh. A queued render has no job ID. This uses the shared render allowance and does not wake the device.',
+		name: 'startRefreshNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['startRefresh'] } },
+	},
+	{
+		displayName: 'Refresh Job ID',
+		name: 'refreshJobId',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getRefresh'] } },
+		description:
+			'Use data.job_id from a pending Start Refresh result. Check again only while pending. Save the first complete result. TRMNL can return HTTP 410 on the next read.',
+	},
+	{
+		displayName: 'Include Logs',
+		name: 'includeRefreshLogs',
+		type: 'boolean',
+		default: false,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getRefresh'] } },
+		description:
+			'Whether to return fetch log messages. Logs and variables can contain private data.',
+	},
+	{
+		displayName:
+			'When data.status is complete, check data.success, data.warning and the expected fields in data.variables. A successful job can contain an error from the source.',
+		name: 'getRefreshNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getRefresh'] } },
 	},
 	{
 		displayName: 'Log Level',
