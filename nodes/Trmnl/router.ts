@@ -3,6 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
+import { manageDevice } from './actions/deviceManagement';
 import {
 	getDeviceForecast,
 	getDeviceLogs,
@@ -91,6 +92,17 @@ async function routeJsonOperation(
 
 	if (resource === 'device' && operation === 'getPlaylistCoverage') {
 		return [await getDevicePlaylistCoverage.call(this, itemIndex)];
+	}
+
+	if (
+		resource === 'device' &&
+		(operation === 'setRefreshInterval' ||
+			operation === 'updateNotifications' ||
+			operation === 'rename' ||
+			operation === 'setOrientation' ||
+			operation === 'identify')
+	) {
+		return [await manageDevice.call(this, itemIndex, operation)];
 	}
 
 	if (resource === 'device' && operation === 'updateSleepMode') {

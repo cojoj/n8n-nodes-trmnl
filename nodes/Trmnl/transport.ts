@@ -31,6 +31,7 @@ export type TrmnlApiRequestContext = {
 	target: string;
 	write?: boolean;
 	playlistCheck?: 'before' | 'after';
+	devicePhase?: 'before' | 'write' | 'after';
 };
 
 export type TrmnlApiErrorContext = Pick<
@@ -264,6 +265,26 @@ function isPlaylistNameCheck(
 	);
 }
 
+function deviceGuidance(
+	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+	statusCode?: number,
+) {
+	if (context.devicePhase === 'before') return 'No device write was sent for this item.';
+	// A rejected verification read says nothing about the previous write.
+	// Keep ambiguous outcomes (including HTTP 408) separate from explicit refusals.
+	if (
+		context.devicePhase === 'write' &&
+		statusCode !== undefined &&
+		[400, 401, 403, 404, 405, 409, 412, 413, 415, 422, 429].includes(statusCode)
+	)
+		return context.operation === 'identify'
+			? 'TRMNL rejected the identification request. Leave Retry On Fail off.'
+			: 'TRMNL rejected the device update. Leave Retry On Fail off.';
+	if (context.operation === 'identify')
+		return 'Identification may already be queued. Leave Retry On Fail off.';
+	return 'The change may have been applied. Check Device Get before another write. Leave Retry On Fail off.';
+}
+
 function getApiErrorMessage(
 	context: TrmnlApiRequestContext,
 	statusCode: number | undefined,
@@ -293,6 +314,26 @@ function getApiErrorMessage(
 			'.' +
 			(context.playlistCheck ? ' ' + playlistCheckGuidance(context.playlistCheck) : '') +
 			(retryAfter ? describeRetryAfter(retryAfter, 'Check the catalog') : '')
+		);
+	}
+
+	if (context.devicePhase) {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		let advice = '';
+		if (statusCode === 403)
+			advice = ' Check ' + (context.write ? 'devices' : 'read') + ' access to this device.';
+		if (statusCode === 401) advice = ' Check the Account API credential.';
+		if (statusCode === 404) advice = ' Check the device ID.';
+		if (statusCode === 429 && retryAfter)
+			advice = describeRetryAfter(retryAfter, 'Check the device');
+		return (
+			'TRMNL request failed while ' +
+			context.operationLabel +
+			status +
+			'.' +
+			advice +
+			' ' +
+			deviceGuidance(context, statusCode)
 		);
 	}
 
@@ -587,13 +628,15 @@ function invalidApiResponse(
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): NodeApiError {
 	const { itemIndex, operation, operationLabel, resource } = context;
-	const guidance = context.playlistCheck
-		? ' ' + playlistCheckGuidance(context.playlistCheck)
-		: isPlaylistNameCheck(context)
-			? SAVE_NOT_SENT
-			: context.write
-				? ' ' + writeGuidance(context)
-				: '';
+	const guidance = context.devicePhase
+		? ' ' + deviceGuidance(context)
+		: context.playlistCheck
+			? ' ' + playlistCheckGuidance(context.playlistCheck)
+			: isPlaylistNameCheck(context)
+				? SAVE_NOT_SENT
+				: context.write
+					? ' ' + writeGuidance(context)
+					: '';
 	return buildTrmnlApiError(
 		ctx,
 		itemIndex,

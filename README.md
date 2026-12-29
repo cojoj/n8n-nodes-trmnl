@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
-| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, Update Sleep Mode |
+| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
@@ -85,6 +85,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Playlist Item → Set Appearance and Reset Appearance                          | `read` and `content` |
 | Playlist Item → Remove From Device                                           | `read` and `delete`  |
 | Other playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`            |
+| Device settings and Identify, except Update Sleep Mode                       | `read` and `devices` |
 | Update Sleep Mode                                                            | `devices`            |
 
 The credential test lists devices without requesting your profile. When
@@ -100,6 +101,34 @@ If the key is an expression, n8n evaluates it separately for each input item.
 they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
+
+## Manage a device
+
+Use **Device → List** to find the device ID. Give the Account API key
+`read` and `devices` access to that device. Leave **Retry On Fail** off.
+Each operation below checks the device capabilities before sending a request.
+
+| Operation            | Input and effect                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Set Refresh Interval | Set the seconds between check-ins. Use an integer from 300 to 86400 within the device limits. Shorter intervals use more battery power. |
+| Update Notifications | Add **Low Battery**, **Offline** or both. Set each selected alert on or off. Omitted alerts keep their settings.                        |
+| Rename               | Supply a nonempty **Device Name**. The device ID stays the same.                                                                        |
+| Set Orientation      | Select `0` or `1`. Check the codes in `management.orientations` from **Device → Get**. Some models have a fixed orientation.            |
+| Identify             | Enable **Confirm Identification** to request a screen with the friendly ID. Send one input item per device.                             |
+
+For example, use a Schedule Trigger to set the refresh interval to 900
+seconds in the morning and 3600 seconds at night. This setting does not
+wake the device or force an immediate refresh.
+
+For the four settings operations, the node sends only the selected fields.
+It checks the response and reads the device again. A successful result
+includes `deviceId`, `operation`, `success` and the confirmed `settings`
+with API field names. If verification fails, use **Device → Get** before
+sending another write. The first request may have changed the device.
+
+**Identify** returns `queued: true` when TRMNL accepts the request. The
+screen can appear at the next check-in. The response cannot confirm
+physical delivery. A second request can queue another identification.
 
 ## Diagnose a device
 
