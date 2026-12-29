@@ -37,6 +37,7 @@ import { getPrivatePluginContent, setPrivatePluginContent } from './actions/priv
 import { recoverPlugin } from './actions/recovery';
 import { getRefresh, startRefresh } from './actions/refresh';
 import { savedPlaylist } from './actions/savedPlaylist';
+import { userTheme } from './actions/userTheme';
 
 export async function routeTrmnlOperation(
 	this: IExecuteFunctions,
@@ -69,6 +70,15 @@ async function routeJsonOperation(
 
 	if (resource === 'userTheme' && operation === 'list')
 		return await listUserThemes(this, itemIndex);
+	if (
+		resource === 'userTheme' &&
+		(operation === 'create' ||
+			operation === 'get' ||
+			operation === 'update' ||
+			operation === 'import' ||
+			operation === 'delete')
+	)
+		return [await userTheme.call(this, itemIndex, operation)];
 
 	if (resource === 'device' && operation === 'list') {
 		return await listDevices.call(this, itemIndex);

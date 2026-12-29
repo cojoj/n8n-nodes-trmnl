@@ -7,6 +7,7 @@ import { playlistItemProperties } from './playlistItem';
 import { pluginSettingProperties } from './pluginSetting';
 import { privatePluginFields, privatePluginOperation } from './privatePlugin';
 import { savedPlaylistProperties } from './savedPlaylist';
+import { userThemeProperties } from './userTheme';
 
 const resourceProperty: INodeProperties = {
 	displayName: 'Resource',
@@ -48,22 +49,7 @@ export const trmnlProperties: INodeProperties[] = [
 	...playlistItemProperties,
 	...pluginSettingProperties,
 	...savedPlaylistProperties,
-	{
-		displayName: 'Operation',
-		name: 'operation',
-		type: 'options',
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['userTheme'] } },
-		options: [
-			{
-				name: 'List',
-				value: 'list',
-				description: 'List custom theme names and references for this account',
-				action: 'List user themes',
-			},
-		],
-		default: 'list',
-	},
+	...userThemeProperties,
 	{
 		displayName: 'Timeline Date',
 		name: 'timelineDate',

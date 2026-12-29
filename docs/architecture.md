@@ -157,6 +157,21 @@ account credential. Use its model name to check the public model catalog.
 Check custom theme references against the same account. User Theme List
 returns only IDs, names and theme references.
 
+User Theme Get returns settings. Require a boolean for Include SCSS.
+Check the types of known settings in the response. Preserve new fields.
+Reject duplicate JSON keys in Create and Update before the first request.
+Import extracts the token from a TRMNL share link or accepts a token.
+Send it only in the request body to the fixed Account API import route.
+Remove the share field from the node copy attached to an error. n8n can
+retain literal values in the workflow and execution stack. Resolve one credential
+per item. Block retries and redirects on theme writes. Require a saved
+boolean to delete a theme or replace all settings. Read the current theme
+before Update. A rename must preserve settings. Compare the write response
+with the requested fields and a separate read. TRMNL can remove a blank
+font. Accept only JSON objects for advanced settings so the node can
+compare the requested mapping with the saved one. For Delete, require HTTP 204
+and check that the ID is absent from the account list.
+
 Set Appearance accepts a nonempty selection of fields. Reset Appearance
 sends null only for explicitly selected fields. Before and after the edit,
 require all four appearance fields and a boolean visibility value. The

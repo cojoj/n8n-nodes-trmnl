@@ -11,6 +11,7 @@ import { prepareAsyncCallbacks, type AsyncCallback } from './actions/asyncPollin
 import { trmnlProperties } from './descriptions';
 import { routeTrmnlOperation } from './router';
 import { getTrmnlApiErrorContext } from './transport';
+import { nodeForError } from './utils';
 
 export class Trmnl implements INodeType {
 	description: INodeTypeDescription = {
@@ -75,7 +76,7 @@ export class Trmnl implements INodeType {
 				if (!this.continueOnFail()) {
 					const itemIndex =
 						error instanceof NodeOperationError ? error.context.itemIndex : undefined;
-					throw new NodeOperationError(this.getNode(), message, {
+					throw new NodeOperationError(nodeForError(this.getNode()), message, {
 						itemIndex: typeof itemIndex === 'number' ? itemIndex : undefined,
 					});
 				}
@@ -133,14 +134,16 @@ export class Trmnl implements INodeType {
 				}
 
 				if (error instanceof NodeApiError) {
-					throw new NodeApiError(this.getNode(), error as unknown as JsonObject, { itemIndex });
+					throw new NodeApiError(nodeForError(this.getNode()), error as unknown as JsonObject, {
+						itemIndex,
+					});
 				}
 
 				if (error instanceof NodeOperationError) {
-					throw new NodeOperationError(this.getNode(), error, { itemIndex });
+					throw new NodeOperationError(nodeForError(this.getNode()), error, { itemIndex });
 				}
 
-				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex });
+				throw new NodeOperationError(nodeForError(this.getNode()), error as Error, { itemIndex });
 			}
 		}
 

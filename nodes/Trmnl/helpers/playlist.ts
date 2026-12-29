@@ -2,7 +2,7 @@ import type { IDataObject } from 'n8n-workflow';
 
 import { isObject } from '../utils';
 import { isCalendarDate } from './diagnostics';
-import { parseJsonObject } from './payload';
+import { parseUniqueJsonObject } from './payload';
 
 // Array.every skips holes. Array.includes visits them as undefined, before JSON turns them into null.
 function isDefinedArray(value: unknown): value is unknown[] {
@@ -111,37 +111,11 @@ export function copySchedule(data: unknown): Validation<IDataObject> {
 }
 
 export function parseScheduleJson(raw: unknown): Validation<IDataObject> {
-	const parsed = parseJsonObject(raw, 'Schedule JSON');
-	if (!parsed.ok || typeof raw !== 'string') return parsed;
-
-	// JSON.parse checks syntax but loses duplicate keys and can round numbers.
-	// Inspect the original tokens, skipping quoted strings and their escapes.
-	const text = raw;
-	const objects: Set<string>[] = [];
-	let lastString = '';
-	for (let i = 0; i < text.length; i++) {
-		if (text[i] === '{') objects.push(new Set());
-		else if (text[i] === '}') objects.pop();
-		else if (text[i] === '"') {
-			const start = i;
-			i++;
-			while (i < text.length && text[i] !== '"') {
-				i += text[i] === '\\' ? 2 : 1;
-			}
-			lastString = text.slice(start, i + 1);
-		} else if (text[i] === ':') {
-			const keys = objects[objects.length - 1];
-			const key = JSON.parse(lastString) as string;
-			if (keys.has(key)) {
-				return { ok: false, error: 'Schedule JSON must not contain duplicate field names.' };
-			}
-			keys.add(key);
-		} else if (/\d/.test(text[i]) && /[.eE]/.test(text[i + 1])) {
-			// Weekdays are the only numeric values in a schedule.
-			return { ok: false, error: 'In Schedule JSON, use plain integers from 0 to 6 for weekdays.' };
-		}
-	}
-	return parsed;
+	return parseUniqueJsonObject(
+		raw,
+		'Schedule JSON',
+		'In Schedule JSON, use plain integers from 0 to 6 for weekdays.',
+	);
 }
 
 function onlyKeys(value: IDataObject, keys: string[]): boolean {
