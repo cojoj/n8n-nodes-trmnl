@@ -219,6 +219,21 @@ Use a test transport that records synthetic requests for these checks.
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.
 
+## Plugin Catalog and Recipe reads
+
+Use a new n8n workflow. Keep live identifiers, cursors and Liquid out of
+the test report. These checks do not install a plugin or change a playlist.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-66 | Plugin Catalog → List Categories | Run without a credential. Compare each category with the public categories endpoint. |
+| MT-67 | Plugin Catalog → Search | Compare the default list with the account catalog. Filter by category. Read two pages with a page size of two. Check that the IDs do not repeat. A page with no matches has an empty list and a null cursor. |
+| MT-68 | Plugin Catalog → Get | Use the ID and then the keyname of the same result. Compare both outputs and the form fields with a direct read. |
+| MT-69 | Recipe → Search | Compare keyword results with a direct read without `sort_by`. Try Trending. Check that install counts decrease or stay equal for Most Installed with `#news`. Check fork counts for Most Forked with an empty query. Read two pages with the cursor expression. Check distinct IDs and date order across pages for Newest and Oldest. Check a page with no matches. Use expressions to verify that unsupported sorts for keywords and pages fail before HTTP. |
+| MT-70 | Recipe → Get | Use an ID from Search. Compare the ID and installation method with a direct read. |
+| MT-71 | Recipe → Get Markup | Compare all available sizes with a direct read. Select Full and Shared. Check that only the requested source is present and the Liquid is unchanged. Check Shared alone on a recipe without shared source. |
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.

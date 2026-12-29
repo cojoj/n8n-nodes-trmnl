@@ -10,6 +10,7 @@ import {
 	getDevicePlaylistCoverage,
 	getTimeline,
 } from './actions/diagnostics';
+import { discovery } from './actions/discovery';
 import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
 import { editPlaylist } from './actions/playlistEdit';
 import { renderMarkup } from './actions/markup';
@@ -67,6 +68,9 @@ async function routeJsonOperation(
 
 	if (resource === 'device' && (operation === 'listModels' || operation === 'listPalettes'))
 		return await listDisplayCatalog(this, itemIndex, operation);
+
+	if (resource === 'pluginCatalog' || resource === 'recipe')
+		return await discovery(this, itemIndex, resource, operation);
 
 	if (resource === 'userTheme' && operation === 'list')
 		return await listUserThemes(this, itemIndex);

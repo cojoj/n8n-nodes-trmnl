@@ -45,6 +45,8 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
+| TRMNL | Plugin Catalog | List Categories, Search, Get |
+| TRMNL | Recipe | Search, Get, Get Markup |
 | TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -61,8 +63,9 @@ examine the possible side effects. Leave it off for **Start Refresh** and
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
   A developer license is required. Use this key for Markup Render, Device,
-  Playlist Item, Saved Playlist, User Theme, and compatible Plugin Setting operations.
-  List Models and List Palettes are public. Use Private Plugin
+  Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
+  compatible Plugin Setting operations. List Models, List Palettes, and
+  List Categories are public. Use Private Plugin
   Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
 - **TRMNL Polling Header Auth API** stores the custom header name and value used
   to authenticate incoming Polling requests. Configure the same pair in TRMNL.
@@ -79,6 +82,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Operation                                                                    | Required capability  |
 | ---------------------------------------------------------------------------- | -------------------- |
 | Device → List Models and List Palettes                                       | None                 |
+| Plugin Catalog → List Categories                                             | None                 |
 | Device list, other reads, and Markup Render                                  | `read`               |
 | Save From Device with the default overwrite protection                       | `read` and `content` |
 | Playlist Item → Move, Set Duration, Add to Device and Reorder                | `read` and `content` |
@@ -101,6 +105,64 @@ If the key is an expression, n8n evaluates it separately for each input item.
 they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
+
+## Find plugins and recipes
+
+Use **Plugin Catalog → List Categories** without a credential. It returns
+one item per category. To find plugins in a category, set **Category** in
+**Plugin Catalog → Search** to `{{ $json.category }}`. Leave **Query** empty
+to browse or enter keywords. **Plugin Catalog → Get** accepts the `id` or
+`keyname` from Search and returns the plugin details and available form
+fields. A Plugin Setting ID identifies an installed instance.
+
+Category filters are case-sensitive. Use the spelling from **List Categories**.
+For example, enter `news` for plugins and `#news` for recipes.
+
+Use **Recipe → Search** to find published recipes. Enter keywords or
+`#category` in **Query**. For example, try `#news`. **Recipe → Get** takes
+the recipe `id` and returns details such as `install_method` and `custom_fields`.
+
+### Search output
+
+**Items** returns one item per match. A search with no matches returns no
+items. Recipe Search defaults to 10 results. Set **Limit** from 1 to 25.
+
+| Search                                                    | Sort By                                                                                            |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Plugin Catalog, any output                                | Newest (default) or Oldest                                                                         |
+| Recipe, Items with keywords                               | API Default or Trending                                                                            |
+| Recipe, Items with an empty query or a single `#category` | API Default, Newest, Oldest, Most Installed, Most Forked, Popularity, Recently Updated or Trending |
+| Recipe, First Page or Next Page                           | Newest (default) or Oldest                                                                         |
+
+**API Default** lets TRMNL set the order. For example, to find the most
+installed news recipes, select **Items**, enter `#news` and select
+**Most Installed**. To find the newest matches for `weather`, select **First Page**
+and **Newest**. If an expression supplies the query, the node checks the
+sort order for each input before it sends the request.
+
+For larger searches, use **First Page**. Set **Page Size** from 1 to 100
+(default 25). Each page returns one item with a list of summaries in `items`
+and a `next_cursor`. Use **Split Out** on `items` to process each summary.
+Use **Get** for full details.
+
+To read another page, first check that `next_cursor` is not null. Select
+**Next Page** and set **Cursor** to `{{ $json.next_cursor }}`. Keep the same
+account, query, filters, sort order and page size. Stop when `next_cursor`
+is null. Each execution reads one page per input.
+
+### Read recipe markup
+
+Connect **Recipe → Search** in **Items** mode to **Recipe → Get Markup**.
+Set **Recipe ID** to `{{ $json.id }}`. By default the node requests Full,
+Half Horizontal, Half Vertical, Quadrant and Shared. Select fewer sizes
+to reduce the output. The `markups` object contains only available sizes.
+For example, read `{{ $json.markups.markup_full }}` for Full or
+`{{ $json.markups.markup_shared }}` for Shared. If none of the selected
+sizes exist, `markups` is empty.
+
+These operations do not install plugins or change playlists. Get Markup
+returns literal Liquid. Review community source before you use it.
+Protect n8n execution data that contains account results, cursors or source.
 
 ## Manage a device
 

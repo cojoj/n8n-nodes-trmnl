@@ -5,9 +5,10 @@ export const previewSizes = [
 	{ name: 'Quadrant', value: 'markup_quadrant' },
 ];
 
+export const recipeSizes = [...previewSizes, { name: 'Shared', value: 'markup_shared' }];
+
 export const versionSizes = [
-	...previewSizes,
-	{ name: 'Shared', value: 'markup_shared' },
+	...recipeSizes,
 	{ name: 'Tidbyt Canvas', value: 'tidbyt_canvas' },
 	{ name: 'Transform JavaScript', value: 'transform_js' },
 	{ name: 'Vestaboard Canvas', value: 'vestaboard_canvas' },

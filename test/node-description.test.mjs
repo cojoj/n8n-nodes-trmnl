@@ -18,7 +18,9 @@ describe('TRMNL node description', () => {
 			'Device',
 			'Markup',
 			'Playlist Item',
+			'Plugin Catalog',
 			'Plugin Setting',
+			'Recipe',
 			'Private Plugin',
 			'Saved Playlist',
 		]) {
@@ -42,12 +44,17 @@ describe('TRMNL node description', () => {
 					'device',
 					'markup',
 					'playlistItem',
+					'pluginCatalog',
 					'pluginSetting',
+					'recipe',
 					'savedPlaylist',
 					'userTheme',
 				],
 			},
-			hide: { markupAuthentication: ['none'], operation: ['listModels', 'listPalettes'] },
+			hide: {
+				markupAuthentication: ['none'],
+				operation: ['listModels', 'listPalettes', 'listCategories'],
+			},
 		});
 
 		const resource = properties.find((property) => property.name === 'resource');

@@ -2,6 +2,7 @@ import type { INodeProperties } from 'n8n-workflow';
 
 import { asyncPollingProperties } from './asyncPolling';
 import { deviceProperties } from './device';
+import { discoveryProperties } from './discovery';
 import { markupFields, markupOperation } from './markup';
 import { playlistItemProperties } from './playlistItem';
 import { pluginSettingProperties } from './pluginSetting';
@@ -28,6 +29,7 @@ const resourceProperty: INodeProperties = {
 			name: 'Playlist Item',
 			value: 'playlistItem',
 		},
+		{ name: 'Plugin Catalog', value: 'pluginCatalog' },
 		{
 			name: 'Plugin Setting',
 			value: 'pluginSetting',
@@ -36,6 +38,7 @@ const resourceProperty: INodeProperties = {
 			name: 'Private Plugin',
 			value: 'privatePlugin',
 		},
+		{ name: 'Recipe', value: 'recipe' },
 		{ name: 'Saved Playlist', value: 'savedPlaylist' },
 		{ name: 'User Theme', value: 'userTheme' },
 	],
@@ -46,6 +49,7 @@ export const trmnlProperties: INodeProperties[] = [
 	resourceProperty,
 	...asyncPollingProperties,
 	...deviceProperties,
+	...discoveryProperties,
 	...playlistItemProperties,
 	...pluginSettingProperties,
 	...savedPlaylistProperties,

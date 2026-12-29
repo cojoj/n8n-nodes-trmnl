@@ -18,7 +18,7 @@ The package uses different credentials:
 - **TRMNL Private Plugin API** identifies one documented Private Plugin Webhook
   endpoint by full URL or Plugin Setting UUID.
 - **TRMNL Account API** stores the bearer key for Markup Render, Device,
-  Playlist Item, Saved Playlist, User Theme and Plugin Setting operations.
+  Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe and Plugin Setting operations.
   Node v1.3 requires the key for Render. Earlier versions use it only if the user selects Account API.
 - **TRMNL Polling Header Auth API** authenticates inbound requests to the TRMNL
   Trigger.
@@ -148,6 +148,31 @@ order by item ID. Never use `row_order`
 as a position. These checks do not lock the playlist. Disable retries and
 redirects. Only a saved boolean can authorize removal. Keep the existing
 visibility and scheduling operations unchanged.
+
+Plugin Catalog and Recipe use GET requests only. List Categories uses the
+public categories endpoint without credentials. Use the Account API for
+the other five operations. Keep catalog IDs and keynames separate from
+installed Plugin Setting IDs. Only a single path segment can hold a keyname.
+Never fetch a URL from a search result.
+
+TRMNL can accept a sort value and ignore it. Only send Newest or Oldest
+for cursor pages and for the plugin catalog. For recipe items, omit
+`sort_by` for API Default. Allow Trending for keywords. Allow the other
+rankings only for an empty query or a single category. Validate the
+resolved query and sort order for each item before HTTP.
+
+Check the resource, field types and requested identity before you return
+discovery records. A recipe detail must include a known installation method.
+Compact results can omit installation fields. A plugin can have a null
+form type or a null list of form fields.
+
+Ordinary searches return one item per match. A cursor request returns one
+page per input. Keep the compact items and the cursor together. Reject a
+missing or repeated cursor in a page response. A null cursor ends the
+search. Omit input cursors from saved error nodes. Check the requested ID
+or keyname on a detail read. Treat recipe markup as data. Return only the
+requested sizes that TRMNL supplies. Do not evaluate Liquid or install a
+recipe.
 
 List Models and List Palettes use the public catalogs without credentials.
 Keep the order of the model's palette IDs when filtering. If the model

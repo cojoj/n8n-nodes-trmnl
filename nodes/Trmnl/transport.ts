@@ -321,7 +321,9 @@ function getApiErrorMessage(
 	if (context.credentialBoundary === 'public' && context.resource !== 'markup') {
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
 		return (
-			'TRMNL could not read the public display catalog' +
+			(context.resource === 'pluginCatalog'
+				? 'TRMNL could not list plugin categories'
+				: 'TRMNL could not read the public display catalog') +
 			status +
 			'.' +
 			(context.playlistCheck ? ' ' + playlistCheckGuidance(context.playlistCheck) : '') +
@@ -455,6 +457,16 @@ function getApiErrorMessage(
 
 	if (statusCode === 403 && context.credentialBoundary === 'privatePlugin') {
 		return 'TRMNL denied Private Plugin access (HTTP 403). Check Developer edition and the Webhook strategy for this plugin.';
+	}
+
+	if (
+		(statusCode === 400 || statusCode === 422) &&
+		(context.resource === 'pluginCatalog' || context.resource === 'recipe')
+	) {
+		if (context.operation === 'search')
+			return 'TRMNL rejected the search. Check the filters and page size. Use a cursor from the same account and search.';
+		if (context.operation === 'getMarkup')
+			return 'TRMNL rejected the markup request. Check the recipe ID and selected sizes.';
 	}
 
 	if (statusCode === 410 && context.operation === 'getRefresh') {
@@ -760,7 +772,7 @@ export async function trmnlPublicApiRequest(
 
 export async function requestPublicCatalog<T>(
 	ctx: IExecuteFunctions,
-	url: '/api/models' | '/api/palettes',
+	url: '/api/models' | '/api/palettes' | '/api/categories',
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 	parse: (rows: unknown[]) => T | undefined,
 ): Promise<T> {
