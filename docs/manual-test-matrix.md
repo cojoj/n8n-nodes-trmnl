@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, and MT-40 through MT-51. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 and MT-55. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -201,6 +201,10 @@ Use a test transport that records synthetic requests for these checks.
 | MT-49 | Playlist Item → Add to Device | Back up all playlists, schedules, switches, saved copies and plugin settings. Create a disposable private plugin. Check for automatic placements first. Add the installation and verify the new item ID and device ID independently. Hide the test item. |
 | MT-50 | Playlist Item → Move, Set Duration and Reorder | Move the test entry to position 0. Set a duration and reset it to the device rate. Reorder all IDs with the test entry at another position. Keep the relative order of the original items. Check each result with an independent read. |
 | MT-51 | Playlist Item → Remove From Device | Confirm removal of the test entry only. Verify that the plugin installation remains. Delete the disposable plugin. Compare original IDs, order, appearance, duration, visibility, schedules, plugin settings, saved playlists and switches against the backup. |
+| MT-52 | Device → List Models and List Palettes | Use no credential. Check every model's palette IDs against the public palette list. Filter the list with the model name of each test device and compare the IDs in order with the model's `palette_ids`. |
+| MT-53 | User Theme → List | Use an Account API key with read access. Check that the output contains only id, name and theme_ref. An account with no custom themes returns no items. Use synthetic data for the nonempty case if necessary. |
+| MT-54 | Playlist Item → Set Appearance | Follow MT-49 to back up both playlists and prepare a hidden disposable entry. Set a font, text scale and theme. Test a model palette separately. If TRMNL rejects it, confirm the error and check that all fields stayed unchanged. Check all fields, visibility, duration, schedule and playlist order with independent reads. |
+| MT-55 | Playlist Item → Reset Appearance | On the disposable entry, reset two fields and verify that the others retain their overrides. Change one field. Reset all four and confirm null values. Follow MT-51 to remove the entry, delete the disposable plugin and verify cleanup against the backup. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

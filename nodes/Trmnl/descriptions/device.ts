@@ -49,6 +49,18 @@ export const deviceProperties: INodeProperties[] = [
 				action: 'List devices',
 			},
 			{
+				name: 'List Models',
+				value: 'listModels',
+				description: 'List public display models and their supported palettes',
+				action: 'List device models',
+			},
+			{
+				name: 'List Palettes',
+				value: 'listPalettes',
+				description: 'List public palettes or filter them by model',
+				action: 'List device palettes',
+			},
+			{
 				name: 'Update Sleep Mode',
 				value: 'updateSleepMode',
 				description: 'Update the sleep schedule for a device',
@@ -56,6 +68,16 @@ export const deviceProperties: INodeProperties[] = [
 			},
 		],
 		default: 'list',
+	},
+	{
+		displayName: 'Model Name',
+		name: 'modelName',
+		type: 'string',
+		default: '',
+		placeholder: 'v2',
+		displayOptions: { show: { resource: ['device'], operation: ['listPalettes'] } },
+		description:
+			'Use name from List Models or model from Device Get. Leave empty for all palettes.',
 	},
 	{
 		displayName: 'Device ID',
