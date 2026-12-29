@@ -128,6 +128,43 @@ export function parseJsonObject(value: unknown, fieldName: string): ValidationRe
 	return { ok: true, value: parsed as IDataObject };
 }
 
+export function parseUniqueJsonObject(
+	raw: unknown,
+	fieldName: string,
+	integerError?: string,
+): ValidationResult<IDataObject> {
+	const parsed = parseJsonObject(raw, fieldName);
+	if (!parsed.ok || typeof raw !== 'string') return parsed;
+
+	// JSON.parse checks syntax but loses duplicate keys and can round numbers.
+	// Inspect the original tokens, skipping quoted strings and their escapes.
+	const text = raw;
+	const objects: Set<string>[] = [];
+	let lastString = '';
+	for (let i = 0; i < text.length; i++) {
+		if (text[i] === '{') objects.push(new Set());
+		else if (text[i] === '}') objects.pop();
+		else if (text[i] === '"') {
+			const start = i;
+			i++;
+			while (i < text.length && text[i] !== '"') {
+				i += text[i] === '\\' ? 2 : 1;
+			}
+			lastString = text.slice(start, i + 1);
+		} else if (text[i] === ':') {
+			const keys = objects[objects.length - 1];
+			const key = JSON.parse(lastString) as string;
+			if (keys.has(key)) {
+				return { ok: false, error: fieldName + ' must not contain duplicate field names.' };
+			}
+			keys.add(key);
+		} else if (integerError && /\d/.test(text[i]) && /[.eE]/.test(text[i + 1])) {
+			return { ok: false, error: integerError };
+		}
+	}
+	return parsed;
+}
+
 export function assignmentsToJsonObject(
 	value: unknown,
 	fieldName = 'Merge Variables',

@@ -43,7 +43,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
-| TRMNL | User Theme | List |
+| TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
@@ -340,6 +340,45 @@ The confirmation includes only the selected fields under `appearance`,
 with API names such as `text_scale` and `palette_id`. The node verifies
 the item's appearance, duration and visibility and the playlist order.
 If you need to restore earlier overrides, save them before the edit.
+
+## Manage user themes
+
+Select **User Theme** and a **TRMNL Account API** credential. Give the
+key read access for verification and permission for the operation.
+Turn off **Retry On Fail** for theme writes.
+
+- **Get** takes the numeric **Theme ID** from **List**. It returns the
+  theme name, ID, reference, settings and available timestamps. Enable
+  **Include SCSS** to include the exported stylesheet in execution data.
+  An expression for this option must return a boolean.
+- **Create** takes a unique **Theme Name** and a **Settings** JSON object.
+  For example, use `{"chip":"outlined","layout":{"corners":"round"}}`.
+  Use `{}` for the framework defaults. For Create and Update, use each
+  field name only once per object. Supply `advanced` as a JSON object,
+  for example `{"advanced":{"channels":{"canvas":"black"}}}`. The node
+  cannot verify YAML text and rejects it before sending a request.
+- **Import** saves a copy under a unique name. In the TRMNL theme builder,
+  select [Share](https://help.trmnl.com/en/articles/17569404-themes).
+  Enter the public `https://trmnl.com/t/…` link or the snippet. The node
+  sends the token to the Account API. It never opens the link. Masking
+  does not encrypt a saved workflow value. The node removes the share
+  field from errors. n8n can still store a literal link in the workflow
+  and execution data. Keep private links out of workflow exports and
+  check execution data retention.
+- **Update** can rename a theme, replace its settings, or do both.
+  Leave **Theme Name** empty to keep the name. For a rename, leave
+  **Replace Settings** off. To change one setting, start with the full
+  `settings` object from **Get** and change the field. Then enable
+  **Replace Settings** and supply the complete object. **Omitted fields
+  return to their defaults. An empty object clears all settings.**
+- **Delete** permanently removes the theme for each input item. Check
+  the IDs and playlist references before you enable **Confirm Deletion**.
+
+Create, Import and Update read the saved theme again. They return
+`success`, `operation`, `id`, `name`, `theme_ref` and the saved `settings`.
+Use `theme_ref` with **Playlist Item → Set Appearance**. Delete checks
+the list and returns `success`, `operation` and `id`. If verification
+fails, check **List** and **Get** before another write.
 
 ## Save and switch playlists
 

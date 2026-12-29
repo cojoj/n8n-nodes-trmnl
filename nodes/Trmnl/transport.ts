@@ -8,7 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
-import { accepted } from './utils';
+import { accepted, nodeForError } from './utils';
 
 const TRMNL_ACCOUNT_API_BASE_URL = 'https://trmnl.com';
 const NETWORK_ERROR_CODES = new Set([
@@ -31,6 +31,7 @@ export type TrmnlApiRequestContext = {
 	target: string;
 	write?: boolean;
 	playlistCheck?: 'before' | 'after';
+	themePhase?: 'before' | 'write' | 'after';
 	devicePhase?: 'before' | 'write' | 'after';
 };
 
@@ -265,6 +266,17 @@ function isPlaylistNameCheck(
 	);
 }
 
+function themeGuidance(phase: 'before' | 'write' | 'after', status?: number) {
+	if (phase === 'before') return 'No theme write was sent for this item. Leave Retry On Fail off.';
+	if (
+		phase === 'write' &&
+		status !== undefined &&
+		[400, 401, 403, 404, 405, 409, 412, 413, 415, 422, 429].includes(status)
+	)
+		return 'TRMNL rejected the theme change. Leave Retry On Fail off.';
+	return 'The change may have been applied. Check User Theme List and Get before another write. Leave Retry On Fail off.';
+}
+
 function deviceGuidance(
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 	statusCode?: number,
@@ -314,6 +326,29 @@ function getApiErrorMessage(
 			'.' +
 			(context.playlistCheck ? ' ' + playlistCheckGuidance(context.playlistCheck) : '') +
 			(retryAfter ? describeRetryAfter(retryAfter, 'Check the catalog') : '')
+		);
+	}
+
+	if (context.themePhase) {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		let advice = '';
+		if (statusCode === 401 || statusCode === 403)
+			advice = ' Check Account API access to user themes.';
+		if (statusCode === 404) advice = ' Check the theme ID.';
+		if (statusCode === 422)
+			advice =
+				context.operation === 'import'
+					? ' Check the share token and unique name.'
+					: ' Check the theme name and settings.';
+		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the theme');
+		return (
+			'TRMNL request failed while ' +
+			context.operationLabel +
+			status +
+			'.' +
+			advice +
+			' ' +
+			themeGuidance(context.themePhase, statusCode)
 		);
 	}
 
@@ -530,7 +565,7 @@ export function buildTrmnlApiError(
 		message,
 		...(statusCode === undefined ? {} : { statusCode }),
 	};
-	const apiError = new NodeApiError(executeFunctions.getNode(), errorResponse, {
+	const apiError = new NodeApiError(nodeForError(executeFunctions.getNode()), errorResponse, {
 		httpCode: statusCode === undefined ? undefined : String(statusCode),
 		itemIndex,
 		message,
@@ -573,14 +608,14 @@ export async function resolveAccountCredential(
 		data = await ctx.getCredentials<ICredentialDataDecryptedObject>('trmnlAccountApi', itemIndex);
 	} catch {
 		throw new NodeOperationError(
-			ctx.getNode(),
+			nodeForError(ctx.getNode()),
 			'Could not resolve the TRMNL Account API credential for this item.',
 			{ itemIndex },
 		);
 	}
 	if (typeof data?.apiKey !== 'string' || !data.apiKey.trim()) {
 		throw new NodeOperationError(
-			ctx.getNode(),
+			nodeForError(ctx.getNode()),
 			'The TRMNL Account API key is missing for this item.',
 			{ itemIndex },
 		);
@@ -628,15 +663,12 @@ function invalidApiResponse(
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): NodeApiError {
 	const { itemIndex, operation, operationLabel, resource } = context;
-	const guidance = context.devicePhase
-		? ' ' + deviceGuidance(context)
-		: context.playlistCheck
-			? ' ' + playlistCheckGuidance(context.playlistCheck)
-			: isPlaylistNameCheck(context)
-				? SAVE_NOT_SENT
-				: context.write
-					? ' ' + writeGuidance(context)
-					: '';
+	let guidance = '';
+	if (context.themePhase) guidance = ' ' + themeGuidance(context.themePhase);
+	else if (context.devicePhase) guidance = ' ' + deviceGuidance(context);
+	else if (context.playlistCheck) guidance = ' ' + playlistCheckGuidance(context.playlistCheck);
+	else if (isPlaylistNameCheck(context)) guidance = SAVE_NOT_SENT;
+	else if (context.write) guidance = ' ' + writeGuidance(context);
 	return buildTrmnlApiError(
 		ctx,
 		itemIndex,

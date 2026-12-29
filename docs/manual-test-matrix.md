@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-60. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-65. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -210,6 +210,11 @@ Use a test transport that records synthetic requests for these checks.
 | MT-58 | Device → Rename | Set a temporary unique name. Verify the name and ID independently. Restore and verify the original name. |
 | MT-59 | Device → Set Orientation | Check the supported codes for each device. Change orientation on a supported device, verify, restore and read again. Verify that a fixed device rejects the operation before a write. |
 | MT-60 | Device → Identify | Confirm one request on a test device. Check the queue acknowledgment separately from the physical display. Compare both configurations and playlists with the backup. |
+| MT-61 | User Theme → Create | Back up the account theme list and complete details outside the repository. Create a disposable theme with a unique name and an advanced JSON mapping. Verify the ID, reference, name and settings independently. |
+| MT-62 | User Theme → Get | Read the test theme with Include SCSS off and on. Compare settings and the optional stylesheet with an independent read. Check that a string expression for Include SCSS fails before HTTP. |
+| MT-63 | User Theme → Update | Check that duplicate JSON keys and advanced YAML fail before HTTP. Rename the disposable theme. Check all settings. Replace the settings with one field, then clear them with an empty object. Check the ID, name, reference and settings after each write. |
+| MT-64 | User Theme → Import | Import a test share link and a snippet under different names. Check each ID, reference, name and settings independently. Test an invalid token and check for a safe error with no new theme. With a synthetic link and Stop Workflow, verify that both stored error records omit the share field. Keep links out of evidence. |
+| MT-65 | User Theme → Delete | Confirm deletion only for the disposable IDs. Check that the complete list and all original theme details match the backup. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

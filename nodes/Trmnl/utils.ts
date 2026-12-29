@@ -1,5 +1,13 @@
-import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions, INode } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
+
+// n8n stores the error's node, including literal parameter values, in execution data.
+export function nodeForError(node: INode): INode {
+	if (node.parameters?.themeShare === undefined) return node;
+	const parameters = { ...node.parameters };
+	delete parameters.themeShare;
+	return { ...node, parameters };
+}
 
 export function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -40,7 +48,7 @@ export function requireNumericId(
 	const id = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
 	if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
 		throw new NodeOperationError(
-			executeFunctions.getNode(),
+			nodeForError(executeFunctions.getNode()),
 			`${label} must be a positive integer.`,
 			{ itemIndex },
 		);
@@ -67,5 +75,7 @@ export function unwrapValidationResult<T>(
 		return result.value;
 	}
 
-	throw new NodeOperationError(executeFunctions.getNode(), result.error, { itemIndex });
+	throw new NodeOperationError(nodeForError(executeFunctions.getNode()), result.error, {
+		itemIndex,
+	});
 }

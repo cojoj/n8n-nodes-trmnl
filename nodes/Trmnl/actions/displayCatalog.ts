@@ -92,7 +92,11 @@ export async function listDisplayCatalog(
 	);
 }
 
-function readThemes(ctx: IExecuteFunctions, context: Context, credential?: ICredentialsDecrypted) {
+export function readThemes(
+	ctx: IExecuteFunctions,
+	context: Context,
+	credential?: ICredentialsDecrypted,
+) {
 	return requestAccountData(
 		ctx,
 		{ method: 'GET', url: '/api/user_themes', ignoreHttpStatusErrors: true },
