@@ -20,7 +20,7 @@ export class Trmnl implements INodeType {
 		group: ['output'],
 		version: [1, 1.1, 1.2, 1.3],
 		subtitle:
-			'={{ ({ asyncPolling: "Async Polling", device: "Device", markup: "Markup", playlistItem: "Playlist Item", pluginSetting: "Plugin Setting", privatePlugin: "Private Plugin", savedPlaylist: "Saved Playlist" })[$parameter["resource"]] || "TRMNL" }}',
+			'={{ ({ asyncPolling: "Async Polling", device: "Device", markup: "Markup", playlistItem: "Playlist Item", pluginSetting: "Plugin Setting", privatePlugin: "Private Plugin", savedPlaylist: "Saved Playlist", userTheme: "User Theme" })[$parameter["resource"]] || "TRMNL" }}',
 		description: 'Send workflow data to TRMNL and manage account resources',
 		defaults: {
 			name: 'TRMNL',
@@ -34,9 +34,16 @@ export class Trmnl implements INodeType {
 				required: true,
 				displayOptions: {
 					show: {
-						resource: ['device', 'markup', 'playlistItem', 'pluginSetting', 'savedPlaylist'],
+						resource: [
+							'device',
+							'markup',
+							'playlistItem',
+							'pluginSetting',
+							'savedPlaylist',
+							'userTheme',
+						],
 					},
-					hide: { markupAuthentication: ['none'] },
+					hide: { markupAuthentication: ['none'], operation: ['listModels', 'listPalettes'] },
 				},
 			},
 			{

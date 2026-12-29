@@ -41,8 +41,9 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
-| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, Update Sleep Mode |
-| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device |
+| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, Update Sleep Mode |
+| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
+| TRMNL | User Theme | List |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
@@ -60,7 +61,8 @@ examine the possible side effects. Leave it off for **Start Refresh** and
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
   A developer license is required. Use this key for Markup Render, Device,
-  Playlist Item, Saved Playlist, and compatible Plugin Setting operations. Use Private Plugin
+  Playlist Item, Saved Playlist, User Theme, and compatible Plugin Setting operations.
+  List Models and List Palettes are public. Use Private Plugin
   Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
 - **TRMNL Polling Header Auth API** stores the custom header name and value used
   to authenticate incoming Polling requests. Configure the same pair in TRMNL.
@@ -76,9 +78,11 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 
 | Operation                                                                    | Required capability  |
 | ---------------------------------------------------------------------------- | -------------------- |
+| Device → List Models and List Palettes                                       | None                 |
 | Device list, other reads, and Markup Render                                  | `read`               |
 | Save From Device with the default overwrite protection                       | `read` and `content` |
 | Playlist Item → Move, Set Duration, Add to Device and Reorder                | `read` and `content` |
+| Playlist Item → Set Appearance and Reset Appearance                          | `read` and `content` |
 | Playlist Item → Remove From Device                                           | `read` and `delete`  |
 | Other playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`            |
 | Update Sleep Mode                                                            | `devices`            |
@@ -266,6 +270,47 @@ A successful edit returns `success: true`, `operation`,
 can already be in effect. Check **List by Device** before you send another
 request. Avoid concurrent edits. A successful edit does not confirm a
 physical screen refresh.
+
+### Change one item's appearance
+
+Use **Playlist Item → Set Appearance** with the device ID and playlist
+item ID. Add only the fields you want to change. Each input item sends
+one edit. A blank value stops the edit.
+
+| Field       | Accepted value                                                              |
+| ----------- | --------------------------------------------------------------------------- |
+| Palette ID  | A palette ID supported by the device model, such as `gray-4`                |
+| Font Family | A TRMNL font identifier, such as `classic`                                  |
+| Text Scale  | `small`, `regular`, `large` or `xlarge`                                     |
+| Theme       | `none`, `dark`, `black-and-yellow`, `white-and-red` or a custom `theme_ref` |
+
+**Device → List Models** returns one item per model with its `name` and
+`palette_ids`. **Device → List Palettes** returns one item per palette.
+To filter it, set **Model Name** to the model's `name` or to
+`{{ $json.model }}` from **Device → Get**. Both lists work without a key.
+The filtered list follows the model's `palette_ids` order, with the default
+palette first. If TRMNL omits the IDs or lists none, List Models returns
+an empty `palette_ids` array. The filtered list then returns no items.
+Set Appearance checks the actual device model before it sends a palette.
+The model list describes hardware support. TRMNL can still reject a
+palette for a playlist item with HTTP 422. Check **List by Device**.
+To change only the font, text scale or theme, omit **Palette ID**.
+The node never sends a second write with a different palette.
+
+**User Theme → List** returns `id`, `name` and `theme_ref` for each custom
+theme. An empty list returns no items. Use `theme_ref` for **Theme**.
+The node checks custom references against the account.
+
+For example, set **Text Scale** to **Large** and **Theme** to `dark` in
+the evening. In the morning, use **Playlist Item → Reset Appearance**
+and select **Text Scale** and **Theme**. This clears those two overrides
+and uses the device defaults. Select all four fields to clear all overrides.
+The theme `none` is an explicit override. A reset sends `null`.
+
+The confirmation includes only the selected fields under `appearance`,
+with API names such as `text_scale` and `palette_id`. The node verifies
+the item's appearance, duration and visibility and the playlist order.
+If you need to restore earlier overrides, save them before the edit.
 
 ## Save and switch playlists
 

@@ -18,8 +18,8 @@ The package uses different credentials:
 - **TRMNL Private Plugin API** identifies one documented Private Plugin Webhook
   endpoint by full URL or Plugin Setting UUID.
 - **TRMNL Account API** stores the bearer key for Markup Render, Device,
-  Playlist Item, and Plugin Setting operations. Node v1.3 requires the key for
-  Render. Earlier versions use it only if the user selects Account API.
+  Playlist Item, Saved Playlist, User Theme and Plugin Setting operations.
+  Node v1.3 requires the key for Render. Earlier versions use it only if the user selects Account API.
 - **TRMNL Polling Header Auth API** authenticates inbound requests to the TRMNL
   Trigger.
 
@@ -121,13 +121,31 @@ expiry or a success flag for the two HTTP 204 responses, plus the numeric
 plugin reference when available.
 
 Playlist Item edits use a fixed device ID and a single resolved Account API
-credential for each input item. Move, Set Duration, Add to Device, Reorder
-and Remove From Device require read access for checks before and after the
-write. Validate membership before item writes and the complete ID set before
-Reorder. Compare the returned list order by item ID. Never use `row_order`
+credential for each input item. Move, Set Duration, Add to Device, Reorder,
+Remove From Device, Set Appearance and Reset Appearance require read access
+for checks before and after the write. Validate membership before item
+writes and the complete ID set before Reorder. Compare the returned list
+order by item ID. Never use `row_order`
 as a position. These checks do not lock the playlist. Disable retries and
 redirects. Only a saved boolean can authorize removal. Keep the existing
 visibility and scheduling operations unchanged.
+
+List Models and List Palettes use the public catalogs without credentials.
+Keep the order of the model's palette IDs when filtering. If the model
+has no palette IDs, return an empty list and reject palette selections
+for that model. Before a palette write, read the selected device with its
+account credential. Use its model name to check the public model catalog.
+Check custom theme references against the same account. User Theme List
+returns only IDs, names and theme references.
+
+Set Appearance accepts a nonempty selection of fields. Reset Appearance
+sends null only for explicitly selected fields. Before and after the edit,
+require all four appearance fields and a boolean visibility value. The
+duration must be null or a positive integer in seconds. Compare the
+selected fields with the write response and read the playlist again.
+Verify all four appearance fields, duration and visibility on the target
+and the ordered item IDs on the device. Send no automatic correction if
+verification fails.
 
 Saved Playlist uses the Account API. Resolve the credential once per item
 so the name check and the save use the same account. The API has no atomic

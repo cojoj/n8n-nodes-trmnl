@@ -8,6 +8,8 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
+import { accepted } from './utils';
+
 const TRMNL_ACCOUNT_API_BASE_URL = 'https://trmnl.com';
 const NETWORK_ERROR_CODES = new Set([
 	'ECONNABORTED',
@@ -111,7 +113,7 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 		: ` ${action} at or after ${retryAfter}, as directed by the Retry-After header.`;
 }
 
-function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string {
+function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
 	if (context.resource === 'savedPlaylist') {
 		if (context.operation === 'saveFromDevice')
 			return 'Check the playlist name and the account limit of 50 saved playlists.';
@@ -148,6 +150,15 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext): string 
 
 	if (context.resource === 'pluginSetting' && context.operation === 'updateData') {
 		return 'TRMNL cannot modify data for this Plugin Setting. The setting may not support Account API data updates.';
+	}
+
+	if (
+		context.resource === 'playlistItem' &&
+		(context.operation === 'setAppearance' || context.operation === 'resetAppearance')
+	) {
+		if (typeof reason === 'string' && /^invalid color palette[.]?$/i.test(reason.trim()))
+			return 'TRMNL rejected the palette for this playlist item (HTTP 422). A model can list palettes that the item cannot use. Check List by Device before editing again.';
+		return 'TRMNL rejected the appearance. Check the palette, font, text scale and theme for this model.';
 	}
 
 	if (context.resource === 'playlistItem' && context.operation === 'reorder')
@@ -222,9 +233,15 @@ function playlistCheckGuidance(phase: 'before' | 'after'): string {
 		: 'The edit may have been applied. Check List by Device before sending another request. Leave Retry On Fail off.';
 }
 
-function playlistReadAdvice(status: number | undefined, retryAfter: string | undefined): string {
+function playlistReadAdvice(
+	status: number | undefined,
+	retryAfter: string | undefined,
+	target: string,
+): string {
 	if (status === undefined) return ' Check network connectivity.';
 	if (status === 401) return ' Check the TRMNL Account API credential.';
+	if (target === 'user themes' && (status === 403 || status === 404))
+		return ' Check account access to User Theme List.';
 	if (status === 403) return ' Check read access to the device.';
 	if (status === 404) return ' Check the device ID.';
 	if (status === 429) {
@@ -251,6 +268,7 @@ function getApiErrorMessage(
 	context: TrmnlApiRequestContext,
 	statusCode: number | undefined,
 	retryAfter: string | undefined,
+	reason: unknown,
 ): string {
 	if (context.credentialBoundary === 'asyncCallback') {
 		switch (statusCode) {
@@ -267,6 +285,17 @@ function getApiErrorMessage(
 		}
 	}
 
+	if (context.credentialBoundary === 'public' && context.resource !== 'markup') {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		return (
+			'TRMNL could not read the public display catalog' +
+			status +
+			'.' +
+			(context.playlistCheck ? ' ' + playlistCheckGuidance(context.playlistCheck) : '') +
+			(retryAfter ? describeRetryAfter(retryAfter, 'Check the catalog') : '')
+		);
+	}
+
 	if (context.playlistCheck) {
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
 		return (
@@ -275,7 +304,7 @@ function getApiErrorMessage(
 			status +
 			'. ' +
 			playlistCheckGuidance(context.playlistCheck) +
-			playlistReadAdvice(statusCode, retryAfter)
+			playlistReadAdvice(statusCode, retryAfter, context.target)
 		);
 	}
 
@@ -365,7 +394,7 @@ function getApiErrorMessage(
 	}
 
 	if (statusCode === 422) {
-		return getUnprocessableEntityMessage(context);
+		return getUnprocessableEntityMessage(context, reason);
 	}
 
 	if (statusCode === 429) {
@@ -382,9 +411,15 @@ function getApiErrorMessage(
 		if (
 			(context.resource === 'savedPlaylist' ||
 				(context.resource === 'playlistItem' &&
-					['move', 'setDuration', 'reorder', 'addToDevice', 'removeFromDevice'].includes(
-						context.operation,
-					))) &&
+					[
+						'move',
+						'setDuration',
+						'reorder',
+						'addToDevice',
+						'removeFromDevice',
+						'setAppearance',
+						'resetAppearance',
+					].includes(context.operation))) &&
 			context.write
 		) {
 			retryGuidance = ' Leave Retry On Fail off. ' + writeGuidance(context);
@@ -429,7 +464,8 @@ function createTrmnlApiError(
 			? getRetryAfter(error)
 			: undefined;
 	const networkErrorCode = statusCode === undefined ? getNetworkErrorCode(error) : undefined;
-	const message = getApiErrorMessage(context, statusCode, retryAfter);
+	const reason = statusCode === 422 ? asRecord(asRecord(error)?.body)?.error : undefined;
+	const message = getApiErrorMessage(context, statusCode, retryAfter, reason);
 	const safeContext: TrmnlApiErrorContext = {
 		operation: context.operation,
 		operationLabel: context.operationLabel,
@@ -541,12 +577,12 @@ export async function trmnlAccountApiRequest(
 		{ ...context, credentialBoundary: 'accountApi' },
 	);
 	if (isValidResponse && !isValidResponse(response)) {
-		throw invalidAccountResponse(this, context);
+		throw invalidApiResponse(this, context);
 	}
 	return response;
 }
 
-function invalidAccountResponse(
+function invalidApiResponse(
 	ctx: IExecuteFunctions,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 ): NodeApiError {
@@ -588,14 +624,14 @@ export async function requestAccountData<T>(
 		),
 	);
 	const status = result?.statusCode;
-	if (typeof status !== 'number') throw invalidAccountResponse(ctx, context);
+	if (typeof status !== 'number') throw invalidApiResponse(ctx, context);
 	// For requests that handle HTTP statuses here, n8n must not replay a 401
 	// during authentication or discard Retry-After when throwing a 429.
 	if (options.ignoreHttpStatusErrors && (status < 200 || status >= 300)) {
 		throw createTrmnlApiError(ctx, result, { ...context, credentialBoundary: 'accountApi' });
 	}
 	const data = parse(status, asRecord(result?.body)?.data, result?.body);
-	if (data === undefined) throw invalidAccountResponse(ctx, context);
+	if (data === undefined) throw invalidApiResponse(ctx, context);
 	return data;
 }
 
@@ -645,6 +681,40 @@ export async function trmnlPublicApiRequest(
 			credentialBoundary: 'public',
 		},
 	);
+}
+
+export async function requestPublicCatalog<T>(
+	ctx: IExecuteFunctions,
+	url: '/api/models' | '/api/palettes',
+	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+	parse: (rows: unknown[]) => T | undefined,
+): Promise<T> {
+	const result = asRecord(
+		await trmnlPublicApiRequest.call(
+			ctx,
+			{
+				method: 'GET',
+				url,
+				json: true,
+				disableFollowRedirect: true,
+				returnFullResponse: true,
+				ignoreHttpStatusErrors: true,
+			},
+			context,
+		),
+	);
+	if (typeof result?.statusCode === 'number' && result.statusCode !== 200)
+		throw createTrmnlApiError(ctx, result, { ...context, credentialBoundary: 'public' });
+	if (
+		result?.statusCode !== 200 ||
+		!accepted(result.body) ||
+		!Array.isArray(result.body.data) ||
+		!result.body.data.length
+	)
+		throw invalidApiResponse(ctx, context);
+	const data = parse(result.body.data);
+	if (data === undefined) throw invalidApiResponse(ctx, context);
+	return data;
 }
 
 export async function sendAsyncCallbackRequest(

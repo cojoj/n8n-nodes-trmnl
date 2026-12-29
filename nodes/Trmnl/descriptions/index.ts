@@ -36,6 +36,7 @@ const resourceProperty: INodeProperties = {
 			value: 'privatePlugin',
 		},
 		{ name: 'Saved Playlist', value: 'savedPlaylist' },
+		{ name: 'User Theme', value: 'userTheme' },
 	],
 	default: 'privatePlugin',
 };
@@ -47,6 +48,22 @@ export const trmnlProperties: INodeProperties[] = [
 	...playlistItemProperties,
 	...pluginSettingProperties,
 	...savedPlaylistProperties,
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['userTheme'] } },
+		options: [
+			{
+				name: 'List',
+				value: 'list',
+				description: 'List custom theme names and references for this account',
+				action: 'List user themes',
+			},
+		],
+		default: 'list',
+	},
 	{
 		displayName: 'Timeline Date',
 		name: 'timelineDate',

@@ -9,6 +9,7 @@ import {
 	getDevicePlaylistCoverage,
 	getTimeline,
 } from './actions/diagnostics';
+import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
 import { editPlaylist } from './actions/playlistEdit';
 import { renderMarkup } from './actions/markup';
 import { markupVersions } from './actions/markupVersions';
@@ -62,6 +63,12 @@ async function routeJsonOperation(
 		return [await sendAsyncCallback.call(this, itemIndex, callback)];
 	}
 
+	if (resource === 'device' && (operation === 'listModels' || operation === 'listPalettes'))
+		return await listDisplayCatalog(this, itemIndex, operation);
+
+	if (resource === 'userTheme' && operation === 'list')
+		return await listUserThemes(this, itemIndex);
+
 	if (resource === 'device' && operation === 'list') {
 		return await listDevices.call(this, itemIndex);
 	}
@@ -97,6 +104,8 @@ async function routeJsonOperation(
 	if (
 		resource === 'playlistItem' &&
 		(operation === 'move' ||
+			operation === 'setAppearance' ||
+			operation === 'resetAppearance' ||
 			operation === 'setDuration' ||
 			operation === 'addToDevice' ||
 			operation === 'removeFromDevice' ||

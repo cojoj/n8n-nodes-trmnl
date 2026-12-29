@@ -38,9 +38,16 @@ describe('TRMNL node description', () => {
 		assert.equal(accountCredential.required, true);
 		assert.deepEqual(accountCredential.displayOptions, {
 			show: {
-				resource: ['device', 'markup', 'playlistItem', 'pluginSetting', 'savedPlaylist'],
+				resource: [
+					'device',
+					'markup',
+					'playlistItem',
+					'pluginSetting',
+					'savedPlaylist',
+					'userTheme',
+				],
 			},
-			hide: { markupAuthentication: ['none'] },
+			hide: { markupAuthentication: ['none'], operation: ['listModels', 'listPalettes'] },
 		});
 
 		const resource = properties.find((property) => property.name === 'resource');
@@ -62,6 +69,8 @@ describe('TRMNL node description', () => {
 				'getPlaylistCoverage',
 				'getTimeline',
 				'list',
+				'listModels',
+				'listPalettes',
 				'updateSleepMode',
 			],
 		);
@@ -87,6 +96,8 @@ describe('TRMNL node description', () => {
 				'removeFromDevice',
 				'reorder',
 				'replaceSchedule',
+				'resetAppearance',
+				'setAppearance',
 				'setDuration',
 				'setVisibility',
 				'setVisibilityInBulk',
@@ -146,6 +157,8 @@ describe('TRMNL node description', () => {
 			'move',
 			'removeFromDevice',
 			'replaceSchedule',
+			'resetAppearance',
+			'setAppearance',
 			'setDuration',
 			'setVisibility',
 		]);

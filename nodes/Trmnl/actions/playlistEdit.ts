@@ -1,11 +1,24 @@
 import type { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import {
+	type Appearance,
+	hasAppearanceState,
+	matchesAppearance,
+	parseAppearance,
+	verifiesAppearance,
+} from '../helpers/appearance';
 import { bulkIds, isDevicePlaylist } from '../helpers/playlist';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, requireNumericId, unwrapValidationResult } from '../utils';
+import { checkAppearance } from './displayCatalog';
 
 type Edit =
+	| {
+			operation: 'setAppearance' | 'resetAppearance';
+			playlistItemId: number;
+			appearance: Appearance;
+	  }
 	| { operation: 'move'; playlistItemId: number; position: number }
 	| { operation: 'setDuration'; playlistItemId: number; duration: number | null }
 	| { operation: 'addToDevice'; pluginSettingId: number }
@@ -39,6 +52,15 @@ function readEdit(ctx: IExecuteFunctions, itemIndex: number, operation: Edit['op
 			return { operation, playlistItemIds };
 		}
 		const playlistItemId = id('playlistItemId', 'Playlist Item ID');
+		if (operation === 'setAppearance' || operation === 'resetAppearance') {
+			const reset = operation === 'resetAppearance';
+			const appearance = unwrapValidationResult(
+				parseAppearance(param(reset ? 'resetFields' : 'appearance'), reset),
+				ctx,
+				itemIndex,
+			);
+			return { operation, playlistItemId, appearance };
+		}
 		if (operation === 'move') {
 			const raw = param('position');
 			const position = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw) : raw;
@@ -68,6 +90,7 @@ function editRequest(edit: Edit, listUrl: string): IHttpRequestOptions {
 		return { method: 'POST', url: listUrl, body: { plugin_setting_id: edit.pluginSettingId } };
 	const url = '/api/playlists/items/' + edit.playlistItemId;
 	if (edit.operation === 'removeFromDevice') return { method: 'DELETE', url };
+	if ('appearance' in edit) return { method: 'PATCH', url, body: edit.appearance };
 	const body =
 		edit.operation === 'move' ? { position: edit.position } : { duration: edit.duration };
 	return { method: 'PATCH', url, body };
@@ -105,10 +128,19 @@ export async function editPlaylist(
 					: undefined,
 			credential,
 		);
+	if ('appearance' in edit)
+		await checkAppearance(this, context, credential, deviceId, edit.appearance);
 	const before = await read('before');
 	const ids = before.map((row) => row.id);
 	if ('playlistItemId' in edit && !ids.includes(edit.playlistItemId))
 		throw fail('The item is absent from this device. Check List by Device and your device access.');
+	if ('appearance' in edit && !hasAppearanceState(before[ids.indexOf(edit.playlistItemId)]))
+		throw buildTrmnlApiError(
+			this,
+			itemIndex,
+			'TRMNL returned missing or invalid appearance, visibility or duration data. No edit was sent for this item.',
+			context,
+		);
 	if (edit.operation === 'move' && edit.position >= ids.length)
 		throw fail('Position is outside this playlist. Use 0 for the first item.');
 	if (edit.operation === 'reorder') {
@@ -133,6 +165,7 @@ export async function editPlaylist(
 					? { id }
 					: undefined;
 			if (id !== edit.playlistItemId) return;
+			if ('appearance' in edit && !matchesAppearance(value, edit.appearance)) return;
 			if (edit.operation === 'setDuration' && value.duration !== edit.duration) return;
 			return { id };
 		},
@@ -148,6 +181,13 @@ export async function editPlaylist(
 				ids.splice(ids.indexOf(edit.playlistItemId), 1);
 				ids.splice(edit.position, 0, edit.playlistItemId);
 				return matchesOrder(ids);
+			case 'setAppearance':
+			case 'resetAppearance': {
+				const index = ids.indexOf(edit.playlistItemId);
+				return (
+					matchesOrder(ids) && verifiesAppearance(before[index], after[index], edit.appearance)
+				);
+			}
 			case 'setDuration':
 				return (
 					matchesOrder(ids) && after[ids.indexOf(edit.playlistItemId)].duration === edit.duration
