@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 and MT-55. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-60. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -205,6 +205,11 @@ Use a test transport that records synthetic requests for these checks.
 | MT-53 | User Theme → List | Use an Account API key with read access. Check that the output contains only id, name and theme_ref. An account with no custom themes returns no items. Use synthetic data for the nonempty case if necessary. |
 | MT-54 | Playlist Item → Set Appearance | Follow MT-49 to back up both playlists and prepare a hidden disposable entry. Set a font, text scale and theme. Test a model palette separately. If TRMNL rejects it, confirm the error and check that all fields stayed unchanged. Check all fields, visibility, duration, schedule and playlist order with independent reads. |
 | MT-55 | Playlist Item → Reset Appearance | On the disposable entry, reset two fields and verify that the others retain their overrides. Change one field. Reset all four and confirm null values. Follow MT-51 to remove the entry, delete the disposable plugin and verify cleanup against the backup. |
+| MT-56 | Device → Set Refresh Interval | Back up both device configurations and playlists. Set a different supported interval in seconds with an expression. Read it independently. Restore and verify the original interval. |
+| MT-57 | Device → Update Notifications | Change one alert. Verify both flags independently. Restore the original value and check both flags again. |
+| MT-58 | Device → Rename | Set a temporary unique name. Verify the name and ID independently. Restore and verify the original name. |
+| MT-59 | Device → Set Orientation | Check the supported codes for each device. Change orientation on a supported device, verify, restore and read again. Verify that a fixed device rejects the operation before a write. |
+| MT-60 | Device → Identify | Confirm one request on a test device. Check the queue acknowledgment separately from the physical display. Compare both configurations and playlists with the backup. |
 
 Send each write one time. If a step fails, stop the test. Restore the target
 before you examine the failure or change code.

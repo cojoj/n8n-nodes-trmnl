@@ -120,6 +120,25 @@ confirmation. An expression cannot authorize it. Return only the debug log
 expiry or a success flag for the two HTTP 204 responses, plus the numeric
 plugin reference when available.
 
+Device management uses one Account API credential and one device ID per
+input item. Set Refresh Interval, Update Notifications, Rename and Set
+Orientation check `management.writable_fields` and the applicable model
+limits before sending a single PATCH. Check the returned device ID and
+selected settings. Read the device again to detect ignored writes. Return
+only the confirmed settings and operation metadata. Do not retry or send
+a corrective write. Update Sleep Mode keeps its existing contract.
+
+If TRMNL returns invalid capability data, report a sanitized API error.
+If valid capabilities exclude the request, report an operation error.
+Both checks stop before the write. Distinguish an explicit rejection of
+the write from a timeout or failed verification. A failed verification
+read cannot tell you whether TRMNL applied the write.
+
+Identify requires a saved confirmation and `management.actions.identify`.
+Send a single identification request. HTTP 202 with `data.success` set to
+true confirms only that TRMNL queued the request. No Device Display API
+request is necessary.
+
 Playlist Item edits use a fixed device ID and a single resolved Account API
 credential for each input item. Move, Set Duration, Add to Device, Reorder,
 Remove From Device, Set Appearance and Reset Appearance require read access

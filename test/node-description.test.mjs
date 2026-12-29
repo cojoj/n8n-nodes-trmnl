@@ -68,9 +68,14 @@ describe('TRMNL node description', () => {
 				'getLogs',
 				'getPlaylistCoverage',
 				'getTimeline',
+				'identify',
 				'list',
 				'listModels',
 				'listPalettes',
+				'rename',
+				'setOrientation',
+				'setRefreshInterval',
+				'updateNotifications',
 				'updateSleepMode',
 			],
 		);
@@ -186,6 +191,11 @@ describe('TRMNL node description', () => {
 			'getLogs',
 			'getPlaylistCoverage',
 			'getTimeline',
+			'identify',
+			'rename',
+			'setOrientation',
+			'setRefreshInterval',
+			'updateNotifications',
 			'updateSleepMode',
 		]);
 		assert.ok(enabled);
