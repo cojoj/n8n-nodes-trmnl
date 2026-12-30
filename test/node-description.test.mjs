@@ -51,6 +51,7 @@ describe('TRMNL node description', () => {
 					'author',
 					'device',
 					'markup',
+					'mashup',
 					'playlistItem',
 					'pluginCatalog',
 					'pluginSetting',
