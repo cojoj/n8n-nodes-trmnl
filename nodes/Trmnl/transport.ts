@@ -555,6 +555,9 @@ function getApiErrorMessage(
 		return 'The preview job expired or does not exist (HTTP 410). Check the Job ID or start a new preview.';
 	}
 
+	if (context.resource === 'app' && context.operation === 'uninstall' && statusCode === 502)
+		return 'TRMNL did not confirm the uninstall (HTTP 502). Subscription cancellation may have failed. Check List Installations and billing before trying again.';
+
 	if (statusCode === 404) {
 		return `TRMNL could not find the requested ${context.target} while ${context.operationLabel}. Check the target without exposing its identifier.`;
 	}
