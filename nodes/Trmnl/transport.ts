@@ -338,6 +338,13 @@ function getApiErrorMessage(
 		);
 	}
 
+	if (context.operation === 'verifyCustomFields') {
+		if (statusCode === 403)
+			return 'TRMNL denied recipe field verification (HTTP 403). Check Account API permissions.';
+		if (statusCode === 400 || statusCode === 422)
+			return 'TRMNL rejected the custom fields request. Supply the YAML list as text.';
+	}
+
 	if (context.pluginPhase) {
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
 		let advice = '';

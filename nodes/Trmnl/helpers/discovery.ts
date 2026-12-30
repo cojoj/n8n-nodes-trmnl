@@ -178,6 +178,25 @@ export function searchResults(
 	return [{ items, next_cursor: cursor }];
 }
 
+// Other diagnostics can quote the submitted YAML. Only expose known static messages.
+const fieldDiagnostics = new Set([
+	'Custom Fields YAML syntax is invalid',
+	'Custom Fields should be a valid YAML array',
+	'Custom Fields should have all mandatory fields: keyname, field_type, name',
+]);
+
+export function fieldVerification(data: unknown) {
+	if (!accepted(data) || typeof data.valid !== 'boolean') return;
+	const errors: unknown = data.errors;
+	if (!Array.isArray(errors) || !errors.every(nonEmpty) || (data.valid && errors.length)) return;
+	return {
+		valid: data.valid,
+		errors: errors.map((message: string) =>
+			fieldDiagnostics.has(message) ? message : 'Check the custom field definitions in TRMNL.',
+		),
+	};
+}
+
 export function recipeMarkup(data: unknown, id: number, sizes: string[]) {
 	if (!namedRecord(data) || data.id !== id || hasPluginFields(data) || !isObject(data.markups))
 		return;

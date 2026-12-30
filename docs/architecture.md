@@ -155,6 +155,12 @@ the other five discovery operations. Keep catalog IDs and keynames separate from
 installed Plugin Setting IDs. Only a single path segment can hold a keyname.
 Never fetch a URL from a search result.
 
+Recipe Verify Custom Fields sends one authenticated POST per item to
+`/api/plugin_settings/custom_fields/verifications`. It validates YAML
+without saving it. Preserve the source text and let TRMNL parse it. A
+successful request can return `valid: false`. Return only the boolean and
+safe validation messages. Remove the YAML from saved error nodes.
+
 TRMNL can accept a sort value and ignore it. Only send Newest or Oldest
 for cursor pages and for the plugin catalog. For recipe items, omit
 `sort_by` for API Default. Allow Trending for keywords. Allow the other

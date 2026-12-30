@@ -22,6 +22,11 @@ const sizes = [
 	'markup_shared',
 ];
 const markup = { ...getRecipe, operation: 'getMarkup' };
+const verify = {
+	resource: 'recipe',
+	operation: 'verifyCustomFields',
+	recipeCustomFields: '- keyname: greeting\n  field_type: string\n  name: Greeting\n',
+};
 const cursor = 'opaque+/value==';
 const next = { ...recipes, searchOutput: 'nextPage', discoveryCursor: cursor };
 const base = 'https://trmnl.com/api/';
@@ -49,6 +54,115 @@ function setup(parameters, responses = [], options = {}) {
 }
 
 describe('Plugin Catalog and Recipe', () => {
+	it('shows only the YAML input for recipe validation and drops it on operation changes', () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const reload = (parameters) => reloadNode({ parameters, typeVersion }).parameters;
+			assert.deepEqual(reload({ ...getRecipe, ...verify }), verify);
+			assert.deepEqual(reload({ ...verify, ...getRecipe }), getRecipe);
+		}
+	});
+
+	it('sends the original YAML once per input with its own account and no recipe ID', async () => {
+		const yaml = '  - keyname: line\n    name: Display\n    field_type: string\n';
+		const batches = [verify, { ...verify, recipeCustomFields: yaml }];
+		const { run, calls } = setup(
+			verify,
+			[ok({ valid: true, errors: [] }), ok({ valid: false, errors: ['unknown'] })],
+			{
+				inputItems: batches.map(() => ({ json: {} })),
+				parametersByItem: batches,
+				credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+				continueOnFail: false,
+			},
+		);
+		const results = await run();
+		assert.equal(calls.length, 2);
+		for (const [i, call] of calls.entries()) {
+			assert.equal(call.url, base + 'plugin_settings/custom_fields/verifications');
+			assert.equal(call.method, 'POST');
+			assert.equal(call.auth, 'trmnlAccountApi');
+			assert.equal(call.key, ['first', 'second'][i]);
+			assert.equal(call.ignoreHttpStatusErrors, true);
+			assert.equal(call.disableFollowRedirect, true);
+			assert.deepEqual(call.body, { custom_fields: batches[i].recipeCustomFields });
+			assert.equal(results[i].pairedItem.item, i);
+		}
+	});
+
+	it('returns validation failures as data and filters diagnostics that could quote YAML', async () => {
+		const syntax = 'Custom Fields YAML syntax is invalid';
+		for (const [valid, errors, expected] of [
+			[true, [], []],
+			[false, [syntax], [syntax]],
+			[false, [verify.recipeCustomFields], ['Check the custom field definitions in TRMNL.']],
+		]) {
+			const test = setup(verify, [ok({ valid, errors, raw: verify.recipeCustomFields })], {
+				continueOnFail: false,
+			});
+			assert.deepEqual((await test.run())[0].json, { valid, errors: expected });
+		}
+	});
+
+	it('rejects invalid YAML input types, unsupported routes and malformed responses safely', async () => {
+		for (const params of [
+			...['  ', null, {}, [], true, 42].map((recipeCustomFields) => ({
+				...verify,
+				recipeCustomFields,
+			})),
+			{ ...verify, resource: 'pluginCatalog' },
+		]) {
+			const { run, calls } = setup(params, [], { continueOnFail: false });
+			await assert.rejects(run, NodeOperationError);
+			assert.equal(calls.length, 0);
+		}
+		for (const reply of [
+			ok({ valid: 'false', errors: [] }),
+			ok({ valid: true, errors: ['unexpected'] }),
+			ok({ valid: false }),
+			ok({ valid: false, errors: [null] }),
+			ok({ valid: false, errors: [' '] }),
+			{
+				statusCode: 200,
+				body: { error: verify.recipeCustomFields, data: { valid: true, errors: [] } },
+			},
+			{ statusCode: 403, body: { error: verify.recipeCustomFields } },
+			{ statusCode: 422, body: { error: verify.recipeCustomFields } },
+			new Error(verify.recipeCustomFields),
+		]) {
+			const { run, calls, context } = setup(verify, [reply], { continueOnFail: false });
+			await assert.rejects(run, (e) => {
+				assert.ok(e instanceof NodeApiError);
+				assert.equal('recipeCustomFields' in e.node.parameters, false);
+				assert.equal(JSON.stringify({ ...e }).includes('greeting'), false);
+				return true;
+			});
+			assert.equal(calls.length, 1);
+			assert.equal(context.getNode().parameters.recipeCustomFields, verify.recipeCustomFields);
+		}
+	});
+
+	it('does not expose failed expressions or API messages with Continue On Fail', async () => {
+		const { context, run, calls } = setup(verify);
+		const read = context.getNodeParameter;
+		context.getNodeParameter = (key, ...args) => {
+			if (key === 'recipeCustomFields') throw new Error(verify.recipeCustomFields);
+			return read(key, ...args);
+		};
+		const [local] = await run();
+		assert.match(local.json.error, /evaluate/);
+		assert.equal(calls.length, 0);
+		const [remote] = await setup(verify, [
+			{
+				statusCode: 429,
+				headers: { 'retry-after': '12' },
+				body: { error: verify.recipeCustomFields },
+			},
+		]).run();
+		assert.equal(remote.json.operation, verify.operation);
+		assert.equal(remote.json.retryAfter, '12');
+		assert.equal(JSON.stringify([local, remote]).includes('greeting'), false);
+	});
+
 	it('reloads Search defaults and removes controls from other operations and output modes', () => {
 		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
 			const reload = (parameters) => reloadNode({ parameters, typeVersion }).parameters;
