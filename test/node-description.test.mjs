@@ -172,6 +172,7 @@ describe('TRMNL node description', () => {
 				'readMarkup',
 				'removeFeaturedImage',
 				'removeTransform',
+				'resetCredentials',
 				'resetHealth',
 				'restoreMarkupVersion',
 				'startPreview',

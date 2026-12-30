@@ -200,6 +200,7 @@ async function routeJsonOperation(
 		(resource === 'pluginSetting' &&
 			(operation === 'copy' ||
 				operation === 'delete' ||
+				operation === 'resetCredentials' ||
 				operation === 'update' ||
 				operation === 'updateFields'))
 	)

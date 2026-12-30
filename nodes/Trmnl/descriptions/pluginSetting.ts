@@ -143,6 +143,13 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Remove a plugin setting transform',
 			},
 			{
+				name: 'Reset Credentials and Delete',
+				value: 'resetCredentials',
+				description:
+					'Forget the account OAuth credential for this plugin and permanently delete the selected setting',
+				action: 'Reset credentials and delete a plugin setting',
+			},
+			{
 				name: 'Reset Health',
 				value: 'resetHealth',
 				description: 'Clear the error count and resume scheduled renders for this plugin setting',
@@ -283,6 +290,7 @@ export const pluginSettingProperties: INodeProperties[] = [
 					'generateFeaturedImage',
 					'removeFeaturedImage',
 					'removeTransform',
+					'resetCredentials',
 					'update',
 					'updateFields',
 					'downloadArchive',
@@ -364,8 +372,38 @@ export const pluginSettingProperties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
-		displayOptions: { show: { resource: ['pluginSetting'], operation: ['delete'] } },
+		displayOptions: {
+			show: { resource: ['pluginSetting'], operation: ['delete', 'resetCredentials'] },
+		},
 		description: 'Exact name from Plugin Setting List, including case and spaces',
+	},
+	{
+		displayName: 'Expected Plugin ID',
+		name: 'expectedPluginId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['resetCredentials'] } },
+		description:
+			'Numeric plugin_id from Plugin Setting List. This identifies the plugin that can lose its account credential.',
+	},
+	{
+		displayName:
+			'This removes the account OAuth credential for this plugin and permanently deletes the selected setting. Other settings can lose access. Check all affected playlists and back up your data first.',
+		name: 'credentialResetNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['resetCredentials'] } },
+	},
+	{
+		displayName: 'Confirm Credential Reset and Deletion',
+		name: 'confirmCredentialReset',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['resetCredentials'] } },
+		description:
+			'Whether to remove the plugin credential and delete the matching setting for each input item',
 	},
 	{
 		displayName:

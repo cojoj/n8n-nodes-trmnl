@@ -18,7 +18,7 @@ import { accepted, nodeForError, requireNumericId } from '../utils';
 import { catalogSelector } from './discovery';
 
 type Resource = 'pluginCatalog' | 'recipe' | 'pluginSetting';
-type Operation = 'install' | 'copy' | 'delete' | 'update' | 'updateFields';
+type Operation = 'install' | 'copy' | 'delete' | 'resetCredentials' | 'update' | 'updateFields';
 const base = '/api/plugin_settings';
 
 function inputs(
@@ -70,14 +70,26 @@ function inputs(
 		return { source, body };
 	}
 	const source = requireNumericId(ctx, itemIndex, 'Plugin Setting ID', param('pluginSettingId'));
-	if (operation === 'delete') {
-		if (node.parameters.confirmPluginDeletion !== true)
+	if (operation === 'delete' || operation === 'resetCredentials') {
+		const reset = operation === 'resetCredentials';
+		if (reset && node.parameters.confirmCredentialReset !== true)
+			throw fail(
+				'Confirm credential removal and permanent deletion of the selected plugin setting.',
+			);
+		if (!reset && node.parameters.confirmPluginDeletion !== true)
 			throw fail(
 				'Enable Confirm Plugin Deletion after checking the plugin and its device placements.',
 			);
 		const name = param('expectedPluginName');
 		if (!nonEmpty(name)) throw fail('Supply the exact name from Plugin Setting List.');
 		const body: IDataObject = { name };
+		if (reset)
+			body.plugin_id = requireNumericId(
+				ctx,
+				itemIndex,
+				'Expected Plugin ID',
+				param('expectedPluginId'),
+			);
 		return { source, body };
 	}
 	if (operation === 'update') {
@@ -107,7 +119,9 @@ export async function managePlugin(
 		buildTrmnlApiError(
 			ctx,
 			itemIndex,
-			'Could not verify the plugin change. Check Plugin Setting List and the device playlist before repeating it.',
+			operation === 'resetCredentials'
+				? 'Could not verify the reset. The account credential and setting may be gone. Check authorization and Plugin Setting List before continuing.'
+				: 'Could not verify the plugin change. Check Plugin Setting List and the device playlist before repeating it.',
 			{ ...context, operationLabel: 'verifying a plugin change' },
 		);
 	const call = <T>(
@@ -152,19 +166,26 @@ export async function managePlugin(
 	if (resource === 'pluginSetting' && !original)
 		throw fail('Select a Plugin Setting ID from this account.');
 	const path = base + '/' + source;
-	if (operation === 'delete') {
+	if (operation === 'delete' || operation === 'resetCredentials') {
+		const reset = operation === 'resetCredentials';
 		if (!original || original.name !== body.name)
 			throw fail(
 				'The Plugin Setting ID and expected name do not match. Check Plugin Setting List.',
 			);
+		if (reset && original.plugin_id !== body.plugin_id)
+			throw fail(
+				'The Expected Plugin ID does not match this setting. Check plugin_id in Plugin Setting List.',
+			);
 		await requestAccountData(
 			ctx,
-			{ method: 'DELETE', url: path, ignoreHttpStatusErrors: true },
+			{ method: 'DELETE', url: reset ? path + '/credentials' : path, ignoreHttpStatusErrors: true },
 			{
 				...context,
 				pluginPhase: 'write',
 				write: true,
-				operationLabel: 'deleting a plugin setting',
+				operationLabel: reset
+					? 'removing the plugin credential and setting'
+					: 'deleting a plugin setting',
 			},
 			(status, _data, envelope) =>
 				status === 204 && (envelope == null || envelope === '') ? true : undefined,

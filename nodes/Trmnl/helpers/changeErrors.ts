@@ -46,6 +46,8 @@ function pluginGuidance({
 	operation,
 }: Pick<TrmnlApiRequestContext, 'pluginPhase' | 'operation'>) {
 	if (pluginPhase === 'before') return 'No plugin change was sent.';
+	if (operation === 'resetCredentials')
+		return 'The account credential and plugin setting may be gone. Check authorization and Plugin Setting List before continuing. Leave Retry On Fail off.';
 	if (operation === 'removeTransform')
 		return 'The transform may have been removed. Check the script in TRMNL before repeating it. Leave Retry On Fail off.';
 	return operation === 'delete'
@@ -96,7 +98,7 @@ function advice(context: Context, status: number | undefined, retryAfter: string
 	} else if (context.pluginPhase) {
 		if (retryAfter) return describeRetryAfter(retryAfter, 'Check the plugin');
 		if (denied)
-			return context.operation === 'delete'
+			return context.operation === 'delete' || context.operation === 'resetCredentials'
 				? ' Check read and delete access for this account and target.'
 				: ' Check read and content access for this account and target.';
 		if (status === 422)
