@@ -1,6 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
 import { asyncPollingProperties } from './asyncPolling';
+import { authorProperties } from './author';
 import { deviceProperties } from './device';
 import { discoveryProperties } from './discovery';
 import { markupFields, markupOperation } from './markup';
@@ -19,6 +20,7 @@ const resourceProperty: INodeProperties = {
 	options: [
 		{ name: 'App', value: 'app' },
 		{ name: 'Async Polling', value: 'asyncPolling' },
+		{ name: 'Author', value: 'author' },
 		{
 			name: 'Device',
 			value: 'device',
@@ -73,6 +75,7 @@ export const trmnlProperties: INodeProperties[] = [
 		default: 'list',
 	},
 	...asyncPollingProperties,
+	...authorProperties,
 	...deviceProperties,
 	...discoveryProperties,
 	{

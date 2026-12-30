@@ -21,7 +21,7 @@ export class Trmnl implements INodeType {
 		group: ['output'],
 		version: [1, 1.1, 1.2, 1.3],
 		subtitle:
-			'={{ ({ app: "App", asyncPolling: "Async Polling", device: "Device", markup: "Markup", platform: "Platform", playlistItem: "Playlist Item", pluginCatalog: "Plugin Catalog", pluginSetting: "Plugin Setting", privatePlugin: "Private Plugin", recipe: "Recipe", savedPlaylist: "Saved Playlist", userTheme: "User Theme" })[$parameter["resource"]] || "TRMNL" }}',
+			'={{ ({ app: "App", asyncPolling: "Async Polling", author: "Author", device: "Device", markup: "Markup", platform: "Platform", playlistItem: "Playlist Item", pluginCatalog: "Plugin Catalog", pluginSetting: "Plugin Setting", privatePlugin: "Private Plugin", recipe: "Recipe", savedPlaylist: "Saved Playlist", userTheme: "User Theme" })[$parameter["resource"]] || "TRMNL" }}',
 		description: 'Send workflow data to TRMNL and manage account resources',
 		defaults: {
 			name: 'TRMNL',
@@ -37,6 +37,7 @@ export class Trmnl implements INodeType {
 					show: {
 						resource: [
 							'app',
+							'author',
 							'device',
 							'markup',
 							'playlistItem',
