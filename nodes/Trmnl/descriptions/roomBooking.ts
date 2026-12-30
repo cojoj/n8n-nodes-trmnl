@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+const update = { resource: ['roomBooking'], operation: ['updateSettings'] };
+
 export const roomBookingProperties: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -44,6 +46,12 @@ export const roomBookingProperties: INodeProperties[] = [
 				description: 'List connected accounts and workspaces without email addresses',
 				action: 'List room booking integrations',
 			},
+			{
+				name: 'Update Settings',
+				value: 'updateSettings',
+				description: 'Change selected display and booking preferences',
+				action: 'Update room booking settings',
+			},
 		],
 		default: 'getSummary',
 	},
@@ -55,5 +63,112 @@ export const roomBookingProperties: INodeProperties[] = [
 		default: '',
 		displayOptions: { show: { resource: ['roomBooking'] } },
 		description: 'Room Booking installation UUID from App List Installations',
+	},
+	{
+		displayName: 'Changes',
+		name: 'bookingChanges',
+		type: 'collection',
+		default: {},
+		placeholder: 'Add Change',
+		displayOptions: { show: update },
+		options: [
+			{
+				displayName: 'Daily Public URL Rotation',
+				name: 'dailyRotation',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to rotate public booking URLs daily',
+			},
+			{
+				displayName: 'Dark Mode',
+				name: 'darkMode',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to use dark mode on room screens',
+			},
+			{
+				displayName: 'Public Bookings',
+				name: 'publicBookings',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to let visitors book rooms with TRMNL',
+			},
+			{
+				displayName: 'Show Company Logo',
+				name: 'showLogo',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to show the uploaded company logo',
+			},
+			{
+				displayName: 'Show Next Meeting',
+				name: 'showNext',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to show the next meeting instead of the organizer on busy screens',
+			},
+			{
+				displayName: 'Time Format',
+				name: 'timeFormat',
+				type: 'options',
+				default: 'auto',
+				options: [
+					{ name: 'Automatic', value: 'auto' },
+					{ name: '12 Hour', value: '12_hour' },
+					{ name: '24 Hour', value: '24_hour' },
+				],
+			},
+			{
+				displayName: 'Walk-Up Booking Window',
+				name: 'windowDays',
+				type: 'options',
+				default: 1,
+				options: [
+					{ name: '1 Day', value: 1 },
+					{ name: '2 Days', value: 2 },
+					{ name: '7 Days', value: 7 },
+					{ name: '30 Days', value: 30 },
+				],
+			},
+			{
+				displayName: 'Walk-Up Calendar',
+				name: 'walkUp',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to show upcoming bookings on the public booking page',
+			},
+		],
+	},
+	{
+		displayName: 'Time Zone',
+		name: 'bookingZone',
+		type: 'options',
+		default: 'keep',
+		noDataExpression: true,
+		displayOptions: { show: update },
+		options: [
+			{ name: 'Keep Current', value: 'keep' },
+			{ name: 'Follow Owner', value: 'owner' },
+			{ name: 'Specify', value: 'custom' },
+		],
+	},
+	{
+		displayName: 'Time Zone Name',
+		name: 'bookingZoneName',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: { show: { ...update, bookingZone: ['custom'] } },
+		description: 'IANA name for calendars without a time zone, for example Europe/Warsaw',
+	},
+	{
+		displayName: 'Confirm Settings Change',
+		name: 'confirmBookingSettings',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: update },
+		description:
+			'Whether to apply the selected settings to this installation. Changes can enable public bookings, expose upcoming meetings or change public booking links.',
 	},
 ];

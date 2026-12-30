@@ -1,8 +1,10 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+import { bookingChanges, matchesBookingChanges } from '../helpers/bookingChanges';
 import { bookingBilling, bookingSettings, bookingSummary } from '../helpers/roomBooking';
 import { bookingCalendars, bookingCollections, bookingIntegrations } from '../helpers/bookingLists';
 import { requestAccountData } from '../transport';
-import { accepted } from '../utils';
+import { accepted, nodeForError } from '../utils';
 import { appTarget } from './app';
 
 const reads = {
@@ -53,5 +55,51 @@ export async function readRoomBooking(
 			if (result) return Array.isArray(result) ? result : [result];
 			return;
 		},
+	);
+}
+
+export async function updateBookingSettings(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+): Promise<IDataObject> {
+	const node = ctx.getNode();
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(node), message, { itemIndex });
+	if (node.retryOnFail) throw fail('Turn off Retry On Fail before updating Room Booking settings.');
+	if (node.parameters.confirmBookingSettings !== true)
+		throw fail('Review public access and enable Confirm Settings Change.');
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	const { bookingZone: zone = 'keep' } = node.parameters;
+	let changes: unknown, name: unknown;
+	try {
+		changes = ctx.getNodeParameter('bookingChanges', itemIndex, {});
+		if (zone === 'custom') name = ctx.getNodeParameter('bookingZoneName', itemIndex, '');
+	} catch {
+		throw fail('Could not evaluate Room Booking settings.');
+	}
+	const body = bookingChanges(changes, zone, name);
+	if (!body)
+		throw fail('Select valid changes or a time zone. Use an IANA name for a custom time zone.');
+	const operation = 'updateSettings';
+	return requestAccountData(
+		ctx,
+		{
+			method: 'PATCH',
+			url: '/api/apps/room_booking/' + id + '/settings',
+			body,
+			ignoreHttpStatusErrors: true,
+		},
+		{
+			resource: 'roomBooking',
+			operation,
+			itemIndex,
+			operationLabel: 'updating room booking settings',
+			target: 'room booking installation',
+			write: true,
+		},
+		(status, data, envelope) =>
+			status === 200 && accepted(envelope) && matchesBookingChanges(data, body)
+				? { id, operation, success: true }
+				: undefined,
 	);
 }

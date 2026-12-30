@@ -51,7 +51,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, List Calendars, List Collections, List Integrations |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, List Calendars, List Collections, List Integrations, Update Settings |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -93,6 +93,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Account → Get Profile                                                                | `profile`            |
 | App → Install, fleet membership, settings, alerts and pushes                         | `apps`               |
 | App → Uninstall                                                                      | `delete`             |
+| Room Booking → Update Settings                                                       | `apps`               |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
@@ -246,6 +247,18 @@ Use the **TRMNL Account API** with `read`. Find the `room_booking` entry in
 Lists return one item per entry and no items for an empty list. The node
 omits feed URLs, booking tokens, display links, account labels, email
 fields and raw sync errors. Calendar and collection names are included.
+
+### Change Room Booking preferences
+
+Use **Update Settings** with `apps` access. Select only the changes you
+want. **Automatic** clears the time format override. **Follow Owner**
+clears the installation time zone. **Specify** sets an IANA name for
+calendars without a time zone.
+
+Check each input before enabling **Confirm Settings Change**. These options
+can allow public bookings, change public links or show upcoming meetings.
+Leave **Retry On Fail** off. Use **Get Settings** after an interrupted
+request and **Get Billing** if TRMNL reports a billing lock.
 
 ## Check plugin analytics and demand
 

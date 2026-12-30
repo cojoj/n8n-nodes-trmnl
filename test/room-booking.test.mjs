@@ -404,3 +404,148 @@ describe('Room Booking lists', () => {
 		}
 	});
 });
+
+const write = {
+	...params('updateSettings'),
+	confirmBookingSettings: true,
+	bookingZone: 'keep',
+	bookingChanges: { darkMode: false },
+};
+function update(changes = {}, response = ok(settings), options = {}) {
+	return setup('updateSettings', response, { parameters: { ...write, ...changes }, ...options });
+}
+
+describe('Room Booking settings updates', () => {
+	it('preserves selected false values and drops stale inputs on workflow reload', async () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const { parameters } = reloadNode({
+				typeVersion,
+				parameters: { ...write, bookingZoneName: 'stale' },
+			});
+			assert.deepEqual(parameters, write);
+			const t = update(parameters, ok(settings), { typeVersion });
+			const [result] = await t.run();
+			assert.deepEqual(result.json, { success: true, operation: 'updateSettings', id });
+			assert.equal(t.requests.length, 1);
+			const [{ options, authentication }] = t.requests;
+			assert.equal(options.method, 'PATCH');
+			assert.equal(options.url, 'https://trmnl.com/api/apps/room_booking/' + id + '/settings');
+			assert.equal(authentication, 'trmnlAccountApi');
+			assert.equal(options.ignoreHttpStatusErrors, true);
+			assert.equal(options.disableFollowRedirect, true);
+			assert.deepEqual(options.body, { dark_mode: false });
+		}
+	});
+	it('maps every setting and keeps unselected values out of the request', async () => {
+		const patch = {
+			timezone: 'Europe/Warsaw',
+			time_format: '24_hour',
+			public_bookings: true,
+			walk_up_booking_window_days: 7,
+			walk_up_calendar: true,
+			show_next_meeting: true,
+			daily_public_booking_url_rotation: false,
+			show_company_logo: false,
+			dark_mode: true,
+		};
+		const changes = {
+			bookingZone: 'custom',
+			bookingZoneName: ' Europe/Warsaw ',
+			bookingChanges: {
+				windowDays: 7,
+				publicBookings: true,
+				timeFormat: '24_hour',
+				walkUp: true,
+				showNext: true,
+				dailyRotation: false,
+				showLogo: false,
+				darkMode: true,
+			},
+		};
+		const t = update(changes, ok({ ...settings, ...patch }));
+		await t.run();
+		assert.deepEqual(t.requests[0].options.body, patch);
+		const reset = update({
+			bookingChanges: { timeFormat: 'auto' },
+			bookingZone: 'owner',
+			bookingZoneName: 'stale',
+		});
+		await reset.run();
+		assert.deepEqual(reset.requests[0].options.body, { time_format: null, timezone: null });
+	});
+	it('blocks invalid targets, changes, confirmations and automatic retries before HTTP', async () => {
+		for (const changes of [
+			{ confirmBookingSettings: false },
+			{ confirmBookingSettings: '={{ true }}' },
+			{ appInstallationId: '../' },
+			{ bookingZone: 'custom', bookingZoneName: 'nope' },
+			{ bookingZone: 'custom', bookingZoneName: '' },
+			{ bookingZone: 'custom', bookingZoneName: 3 },
+			{ bookingZone: '={{ "owner" }}' },
+			...[
+				{},
+				null,
+				[],
+				{ unknown: true },
+				{ publicBookings: 1 },
+				{ darkMode: 'false' },
+				{ timeFormat: null },
+				{ windowDays: 3 },
+				{ windowDays: '7' },
+				{ showLogo: undefined },
+			].map((bookingChanges) => ({ bookingChanges })),
+		]) {
+			const t = update(changes);
+			await assert.rejects(t.run, NodeOperationError);
+			assert.equal(t.requests.length, 0);
+		}
+		const retry = update();
+		retry.context.getNode().retryOnFail = true;
+		await assert.rejects(retry.run, /Retry On Fail/);
+		assert.equal(retry.requests.length, 0);
+		const expression = update();
+		const get = expression.context.getNodeParameter;
+		expression.context.getNodeParameter = (k, ...args) => {
+			if (k === 'bookingChanges') throw new Error('private');
+			return get(k, ...args);
+		};
+		await assert.rejects(
+			expression.run,
+			(e) => e instanceof NodeOperationError && !JSON.stringify(e).includes('private'),
+		);
+		assert.equal(expression.requests.length, 0);
+	});
+	it('requires an exact acknowledgment and gives operation-specific errors', async () => {
+		for (const [response, pattern] of [
+			[ok({ ...settings, dark_mode: true }), /Get Settings/],
+			[ok({ ...settings, walk_up_calendar: null }), /Get Settings/],
+			[{ statusCode: 204 }, /Get Settings/],
+			[{ statusCode: 402 }, /Get Billing/],
+			[{ statusCode: 403 }, /apps/],
+			[{ statusCode: 422 }, /IANA/],
+			[{ statusCode: 429 }, /Get Settings/],
+			[{ statusCode: 503 }, /Get Settings/],
+		]) {
+			const t = update({}, response);
+			await assert.rejects(t.run, (e) => e instanceof NodeApiError && pattern.test(e.message));
+			assert.equal(t.requests.length, 1);
+		}
+	});
+	it('pairs failures and independently evaluated changes without replaying writes', async () => {
+		const t = update({}, ok(settings), {
+			continueOnFail: true,
+			inputItems: [{ json: {} }, { json: {} }],
+			parametersByItem: [
+				{ ...write, bookingChanges: { windowDays: 3 } },
+				{ ...write, bookingChanges: { showLogo: true } },
+			],
+		});
+		const [bad, good] = await t.run();
+		assert.ok(bad.json.error);
+		assert.equal(bad.pairedItem.item, 0);
+		assert.equal(good.pairedItem.item, 1);
+		assert.equal(good.json.success, true);
+		assert.equal(t.requests.length, 1);
+		assert.deepEqual(t.requests[0].options.body, { show_company_logo: true });
+	});
+});
