@@ -47,6 +47,18 @@ export const appProperties: INodeProperties[] = [
 				action: 'List app installations',
 			},
 			{
+				name: 'Push Fleet',
+				value: 'pushFleet',
+				description: 'Queue the master playlist and inherited settings for every mirror',
+				action: 'Push to all fleet mirrors',
+			},
+			{
+				name: 'Push Fleet Device',
+				value: 'pushFleetDevice',
+				description: 'Queue the master playlist and inherited settings for a single mirror',
+				action: 'Push to a fleet device',
+			},
+			{
 				name: 'Remove Fleet Device',
 				value: 'removeFleetDevice',
 				description: 'Remove a device from a fleet and leave its last pushed playlist in place',
@@ -111,6 +123,8 @@ export const appProperties: INodeProperties[] = [
 					'setFleetMaster',
 					'removeFleetMaster',
 					'getFleet',
+					'pushFleet',
+					'pushFleetDevice',
 					'listFleetDevices',
 					'updateFleetAlerts',
 					'updateFleetSettings',
@@ -128,7 +142,7 @@ export const appProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['app'],
-				operation: ['addFleetDevice', 'removeFleetDevice', 'setFleetMaster'],
+				operation: ['addFleetDevice', 'removeFleetDevice', 'setFleetMaster', 'pushFleetDevice'],
 			},
 		},
 		description:
@@ -161,6 +175,26 @@ export const appProperties: INodeProperties[] = [
 		default: false,
 		displayOptions: { show: { resource: ['app'], operation: ['removeFleetMaster'] } },
 		description: 'Whether to remove the current master. Pushes stop until a new master is set.',
+	},
+	{
+		displayName: 'Confirm Fleet Push',
+		name: 'confirmFleetPush',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['app'], operation: ['pushFleet'] } },
+		description:
+			'Whether to replace the playlist and inherited settings on every mirror. One push is queued per input item.',
+	},
+	{
+		displayName: 'Confirm Device Push',
+		name: 'confirmFleetDevicePush',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['app'], operation: ['pushFleetDevice'] } },
+		description:
+			'Whether to replace the selected mirror’s playlist and inherited settings. One push is queued per input item.',
 	},
 	...fleetSettingsProperties,
 	{

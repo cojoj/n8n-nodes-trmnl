@@ -224,6 +224,12 @@ returned installation and master IDs before returning a filtered
 summary. Remove the master by installation UUID alone. Never resolve a
 hidden device ID on that path.
 
+Fleet pushes have separate fixed confirmations for one device and all
+mirrors. Reject an invalid device ID before building the path. Require
+HTTP 202. Accept an empty acknowledgment or a valid mirror count on a
+broadcast. Never infer delivery or replay a push after an ambiguous
+response.
+
 Fleet settings replace the inheritance list. Only a fixed Playlist Only
 selection may send an empty list. Alert changes preserve omitted fields
 and distinguish an unchanged recipient from an explicit null for the
