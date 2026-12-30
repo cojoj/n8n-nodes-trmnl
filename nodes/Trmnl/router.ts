@@ -284,7 +284,7 @@ async function routeJsonOperation(
 
 	throw new NodeOperationError(
 		this.getNode(),
-		`Unsupported TRMNL operation: ${resource}.${operation}`,
+		'Unsupported TRMNL operation. Select a valid resource and operation.',
 		{ itemIndex },
 	);
 }

@@ -332,6 +332,15 @@ Use the Account API. Do not copy search text or account statistics into test log
 3. Check that the key and `api_key` field are absent in both modes.
    Clear temporary executions after the check.
 
+### MT-95 · Execution error parameters
+
+1. Use synthetic values for literal fields and a malformed callback.
+   Check that validation fails before any request and the error node
+   contains only the fixed resource and operation as parameters.
+2. Run Account → Get Profile and a read that returns a known API error.
+   Check item pairing and status in continue mode. Inspect only the
+   error object for synthetic markers, then clear temporary executions.
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.
