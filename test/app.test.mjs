@@ -146,7 +146,7 @@ describe('App installation changes', () => {
 			for (const p of [list, installed, install, uninstall]) {
 				assert.deepEqual(
 					reloadNode({ typeVersion, parameters: { ...install, ...uninstall, ...p } }).parameters,
-					p,
+					p === uninstall ? { ...p, uninstallAppNotice: '' } : p,
 				);
 			}
 			const fresh = reloadNode({
@@ -154,6 +154,38 @@ describe('App installation changes', () => {
 				parameters: { ...uninstall, confirmUninstallApp: undefined },
 			});
 			assert.equal(fresh.parameters.confirmUninstallApp, false);
+		}
+	});
+
+	it('warns about subscription cancellation only for Uninstall before confirmation', () => {
+		const description = new Trmnl().description;
+		const properties = description.properties;
+		const warning = properties.find((p) => p.name === 'uninstallAppNotice');
+		assert.equal(warning.type, 'notice');
+		assert.match(warning.displayName, /cancel its subscription/);
+		assert.ok(
+			properties.indexOf(warning) < properties.findIndex((p) => p.name === 'confirmUninstallApp'),
+		);
+		for (const typeVersion of [1, 1.1, 1.2, 1.3])
+			for (const parameters of [list, installed, install, uninstall]) {
+				const n = reloadNode({ parameters, typeVersion });
+				assert.equal(
+					NodeHelpers.displayParameter(n.parameters, warning, n, description),
+					parameters === uninstall,
+				);
+			}
+	});
+
+	it('keeps 502 billing guidance specific to Uninstall and never retries the delete', async () => {
+		const failure = { statusCode: 502, body: { error: 'private processor details' } };
+		for (const p of [install, uninstall]) {
+			const t = setup(p, [failure], { continueOnFail: true });
+			const [row] = await t.run();
+			assert.equal(row.json.statusCode, 502);
+			assert.equal(row.json.error.includes('billing'), p === uninstall);
+			assert.equal(row.json.error.includes('private'), false);
+			assert.match(row.json.error, /List Installations/);
+			assert.equal(t.calls.length, 1);
 		}
 	});
 

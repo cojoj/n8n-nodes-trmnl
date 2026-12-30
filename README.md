@@ -142,8 +142,9 @@ Use the **TRMNL Account API**. Leave **Retry On Fail** off for changes.
   Never assume a returned installation is safe to remove.
 - **App → Uninstall** takes an installation UUID. Check the target with
   **List Installations** before enabling **Confirm Uninstall**. This
-  permanently removes related calendars, fleet memberships and device
-  bindings for each input item. A successful response includes `success`,
+  can cancel a subscription and permanently removes related calendars,
+  fleet memberships and device bindings for each input item. Check
+  billing before you proceed. A successful response includes `success`,
   `operation` and `id`.
 
 If a write is interrupted, check **List Installations** before trying again.

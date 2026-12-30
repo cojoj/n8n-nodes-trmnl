@@ -79,7 +79,8 @@ export const appProperties: INodeProperties[] = [
 			{
 				name: 'Uninstall',
 				value: 'uninstall',
-				description: 'Permanently remove an app installation and its associated data',
+				description:
+					'Remove an app installation and its data, including any associated subscription',
 				action: 'Uninstall an app',
 			},
 			{
@@ -207,6 +208,14 @@ export const appProperties: INodeProperties[] = [
 		description: 'Whether to include the alert email address in execution data',
 	},
 	{
+		displayName:
+			'Uninstalling an app can cancel its subscription and permanently remove calendars, fleet memberships and device bindings. Check the installation and billing status for every input item first.',
+		name: 'uninstallAppNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['app'], operation: ['uninstall'] } },
+	},
+	{
 		displayName: 'Confirm Uninstall',
 		name: 'confirmUninstallApp',
 		type: 'boolean',
@@ -214,6 +223,6 @@ export const appProperties: INodeProperties[] = [
 		noDataExpression: true,
 		displayOptions: { show: { resource: ['app'], operation: ['uninstall'] } },
 		description:
-			'Whether to permanently remove this installation and its calendars, fleet memberships and device bindings',
+			'Whether to permanently remove this installation and its data and cancel any associated subscription',
 	},
 ];

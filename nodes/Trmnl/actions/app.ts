@@ -105,7 +105,7 @@ export async function changeAppInstallation(
 		new NodeOperationError(nodeForError(node), message, { itemIndex });
 	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing app installations.');
 	if (operation === 'uninstall' && node.parameters.confirmUninstallApp !== true)
-		throw fail('Enable Confirm Uninstall to permanently remove the installation and its data.');
+		throw fail('Check the installation and any subscription before enabling Confirm Uninstall.');
 
 	const target = appTarget(
 		ctx,
