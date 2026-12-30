@@ -242,6 +242,8 @@ Room Booking uses the shared installation UUID validator. Keep paths fixed
 under `/api/apps/room_booking/{id}` and match the summary ID to the request.
 Select output fields at every level to exclude payment URLs, subscription
 IDs and unexpected nested data. Preserve nulls for unset preferences.
+For Get Connect URL, match the TRMNL form and integration page to the
+requested installation and provider. Never submit the form or follow links.
 Validate the entire list before emitting items. Scope integration IDs by
 type and keep calendar IDs prefixed by provider. Expose a sync error flag
 to avoid storing messages that can contain private feed URLs.

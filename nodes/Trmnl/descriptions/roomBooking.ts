@@ -48,6 +48,13 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'Get a room booking calendar',
 			},
 			{
+				name: 'Get Connect URL',
+				value: 'getConnectUrl',
+				description:
+					'Read the TRMNL integration page and connection form action for an account type',
+				action: 'Get a room booking connection URL',
+			},
+			{
 				name: 'Get Settings',
 				value: 'getSettings',
 				description: 'Read display and public booking settings',
@@ -154,6 +161,21 @@ export const roomBookingProperties: INodeProperties[] = [
 		default: '',
 		displayOptions: { show: { resource: ['roomBooking'] } },
 		description: 'Room Booking installation UUID from App List Installations',
+	},
+	{
+		displayName: 'Integration Type',
+		name: 'bookingIntegrationType',
+		type: 'options',
+		default: 'google_user',
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['getConnectUrl'] } },
+		options: [
+			{ name: 'Google User', value: 'google_user' },
+			{ name: 'Google Workspace', value: 'google_workspace' },
+			{ name: 'Microsoft User', value: 'microsoft_user' },
+			{ name: 'Microsoft Workspace', value: 'microsoft_workspace' },
+		],
+		description:
+			'The owner must start the connection on the TRMNL integrations page and consent in a browser',
 	},
 	{
 		displayName: 'Calendar ID',

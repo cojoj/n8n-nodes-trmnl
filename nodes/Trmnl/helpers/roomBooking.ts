@@ -114,3 +114,15 @@ export function bookingSettings(data: unknown) {
 	}
 	return { timezone, time_format, walk_up_booking_window_days: days, ...flags };
 }
+
+// These URLs describe a browser form. Do not follow either link or submit the form.
+export function bookingConnection(data: unknown, id: string, type: string) {
+	if (!accepted(data) || data.method !== 'POST') return;
+	const { url, method, integrations_url } = data;
+	if (
+		url !== 'https://trmnl.com/auth/' + type + '?installation_id=' + id ||
+		integrations_url !== 'https://trmnl.com/apps/room-booking/' + id + '/integrations'
+	)
+		return;
+	return { url, method, integrations_url };
+}

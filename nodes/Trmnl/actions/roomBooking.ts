@@ -1,7 +1,12 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { bookingChanges, matchesBookingChanges } from '../helpers/bookingChanges';
-import { bookingBilling, bookingSettings, bookingSummary } from '../helpers/roomBooking';
+import {
+	bookingBilling,
+	bookingSettings,
+	bookingSummary,
+	bookingConnection,
+} from '../helpers/roomBooking';
 import { bookingCalendars, bookingCollections, bookingIntegrations } from '../helpers/bookingLists';
 import { requestAccountData } from '../transport';
 import { accepted, nodeForError } from '../utils';
@@ -101,5 +106,50 @@ export async function updateBookingSettings(
 			status === 200 && accepted(envelope) && matchesBookingChanges(data, body)
 				? { id, operation, success: true }
 				: undefined,
+	);
+}
+
+export async function getBookingConnectUrl(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+): Promise<IDataObject> {
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	let type: unknown;
+	try {
+		type = ctx.getNodeParameter('bookingIntegrationType', itemIndex, '');
+	} catch {
+		throw new NodeOperationError(
+			nodeForError(ctx.getNode()),
+			'Could not evaluate Integration Type.',
+			{ itemIndex },
+		);
+	}
+	if (
+		type !== 'google_user' &&
+		type !== 'google_workspace' &&
+		type !== 'microsoft_user' &&
+		type !== 'microsoft_workspace'
+	)
+		throw new NodeOperationError(
+			nodeForError(ctx.getNode()),
+			'Select a Google or Microsoft integration type.',
+			{ itemIndex },
+		);
+	return requestAccountData(
+		ctx,
+		{
+			method: 'GET',
+			url: '/api/apps/room_booking/' + id + '/integrations/' + type + '/connect_url',
+			ignoreHttpStatusErrors: true,
+		},
+		{
+			itemIndex,
+			operation: 'getConnectUrl',
+			resource: 'roomBooking',
+			operationLabel: 'reading the integration connection URL',
+			target: 'room booking installation',
+		},
+		(status, data, body) =>
+			status === 200 && accepted(body) ? bookingConnection(data, id, type) : undefined,
 	);
 }
