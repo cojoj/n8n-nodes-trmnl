@@ -319,6 +319,8 @@ Use the Account API. Compare the output with separate authenticated reads.
 | MT-103 | App → Remove Fleet Device | Confirm removal of only that mirror. Check an empty member list and unchanged playlists and device settings. Clean up the disposable installation per MT-97. |
 | MT-104 | App → Set Fleet Master | Follow MT-96 and MT-102. Promote only the disposable fleet's sole member. Verify the master ID, zero mirrors, no push and no alert address in the result. |
 | MT-105 | App → Remove Fleet Master | Confirm removal on that installation. Verify a null master, empty member list and unchanged playlists. Clean up the disposable fleet and verify the backup as in MT-97. |
+| MT-106 | App → Push Fleet Device | Use a disposable fleet and an owned device outside the fleet. Verify that TRMNL rejects it without a broadcast. Test a successful copy only with a disposable receiving device and a complete backup. |
+| MT-107 | App → Push Fleet | Verify rejection without a master. With a disposable fleet containing a master and zero mirrors, check queue acknowledgment separately from display delivery. Clean up per MT-105. |
 
 ## Author analytics
 

@@ -118,6 +118,8 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.resource === 'app' && context.operation === 'pushFleet')
+		return 'TRMNL rejected the fleet push. Check the master device with Get Fleet.';
 	if (context.resource === 'savedPlaylist') {
 		if (context.operation === 'saveFromDevice')
 			return 'Check the playlist name and the account limit of 50 saved playlists.';
@@ -196,6 +198,8 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
 	if (context.resource === 'app') {
+		if (context.operation === 'pushFleet' || context.operation === 'pushFleetDevice')
+			return 'A push may already be queued. Check Get Fleet and List Fleet Devices before requesting another push.';
 		let check = 'List Installations';
 		if (
 			['updateFleetAlerts', 'updateFleetSettings', 'setFleetMaster', 'removeFleetMaster'].includes(

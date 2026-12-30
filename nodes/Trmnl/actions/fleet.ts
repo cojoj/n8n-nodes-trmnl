@@ -195,3 +195,46 @@ export async function changeFleetMaster(
 		},
 	);
 }
+
+export async function pushFleet(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	operation: 'pushFleet' | 'pushFleetDevice',
+): Promise<IDataObject> {
+	const { node, fail } = fleetWrite(ctx, itemIndex);
+	const single = operation === 'pushFleetDevice';
+	if (single && node.parameters.confirmFleetDevicePush !== true)
+		throw fail('Enable Confirm Device Push to replace the selected mirror playlist and settings.');
+	if (!single && node.parameters.confirmFleetPush !== true)
+		throw fail('Enable Confirm Fleet Push to replace all mirror playlists and inherited settings.');
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	const deviceId = single ? fleetDeviceId(ctx, itemIndex) : undefined;
+	const path = deviceId === undefined ? '' : '/devices/' + deviceId;
+	return requestAccountData(
+		ctx,
+		{ method: 'POST', url: base + id + path + '/pushes', ignoreHttpStatusErrors: true },
+		{
+			resource: 'app',
+			operation,
+			itemIndex,
+			target: single ? 'fleet mirror' : 'fleet installation',
+			write: true,
+			operationLabel: single ? 'queueing a mirror push' : 'queueing a fleet push',
+		},
+		(status, data, body) => {
+			if (status !== 202) return;
+			// A broadcast can include the number of targeted mirrors, even when zero.
+			if (body != null && body !== '') {
+				if (single || !accepted(body) || !accepted(data)) return;
+				const count = data.mirror_count;
+				if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return;
+			}
+			return {
+				queued: true,
+				operation,
+				id,
+				...(deviceId === undefined ? {} : { device_id: deviceId }),
+			};
+		},
+	);
+}
