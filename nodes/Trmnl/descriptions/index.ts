@@ -7,6 +7,7 @@ import { authorProperties } from './author';
 import { deviceProperties } from './device';
 import { discoveryProperties } from './discovery';
 import { markupFields, markupOperation } from './markup';
+import { mashupProperties } from './mashup';
 import { playlistItemProperties } from './playlistItem';
 import { pluginManagementProperties } from './pluginManagement';
 import { pluginSettingProperties } from './pluginSetting';
@@ -33,6 +34,7 @@ const resourceProperty: INodeProperties = {
 			name: 'Markup',
 			value: 'markup',
 		},
+		{ name: 'Mashup', value: 'mashup' },
 		{ name: 'Platform', value: 'platform' },
 		{
 			name: 'Playlist Item',
@@ -85,6 +87,7 @@ export const trmnlProperties: INodeProperties[] = [
 		],
 		default: 'getFramework',
 	},
+	...mashupProperties,
 	...playlistItemProperties,
 	...pluginSettingProperties,
 	...pluginManagementProperties,
@@ -97,7 +100,9 @@ export const trmnlProperties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		placeholder: 'YYYY-MM-DD',
-		displayOptions: { show: { resource: ['device', 'pluginSetting'], operation: ['getTimeline'] } },
+		displayOptions: {
+			show: { resource: ['device', 'mashup', 'pluginSetting'], operation: ['getTimeline'] },
+		},
 		description:
 			'Calendar date in the account time zone. Leave empty for today. The operation fails if TRMNL returns a different day.',
 	},
@@ -107,7 +112,9 @@ export const trmnlProperties: INodeProperties[] = [
 		name: 'timelineNotice',
 		type: 'notice',
 		default: '',
-		displayOptions: { show: { resource: ['device', 'pluginSetting'], operation: ['getTimeline'] } },
+		displayOptions: {
+			show: { resource: ['device', 'mashup', 'pluginSetting'], operation: ['getTimeline'] },
+		},
 	},
 	privatePluginOperation,
 	markupOperation,

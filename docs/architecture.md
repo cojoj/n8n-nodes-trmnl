@@ -164,6 +164,12 @@ Send a single identification request. HTTP 202 with `data.success` set to
 true confirms only that TRMNL queued the request. No Device Display API
 request is necessary.
 
+Mashup Get checks the numeric mashup ID, position keys and settings
+before returning a summary. Omit raw error text. Keep the opaque
+version for later updates. Mashup Get Timeline uses the same date and
+response checks as Plugin Setting Get Timeline. Do not send device
+hours or source filters.
+
 Playlist Item edits use a fixed device ID and a single resolved Account API
 credential for each input item. Move, Set Duration, Add to Device, Duplicate, Reorder,
 Remove From Device, Set Appearance and Reset Appearance require read access

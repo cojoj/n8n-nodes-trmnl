@@ -44,6 +44,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Push Fleet, Push Fleet Device, Remove Fleet Device, Remove Fleet Master, Set Fleet Master, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
+| TRMNL | Mashup | Get, Get Timeline |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Duplicate, Reorder, Remove From Device, Set Appearance, Reset Appearance |
@@ -700,6 +701,22 @@ page or its cursor. It also fails if TRMNL returns an empty page with
 A gap is a period with no scheduled item. Days run from Sunday (0) to
 Saturday (6). Each window gives the start and end minutes from midnight
 in the account time zone. The end minute is inclusive.
+
+## Inspect a mashup
+
+A mashup combines several plugin settings on one screen. Use **Playlist
+Item → List by Device** and copy the numeric `mashup_id` to **Mashup ID**.
+Use **TRMNL Account API** with read access.
+
+- **Mashup → Get** returns the layout, positions, plugin setting IDs in
+  `contents`, text scales, grid, version, notification settings and health.
+  An empty position can be absent from `contents`. The node omits the
+  error message because it can contain private information.
+- **Mashup → Get Timeline** returns one day of check-ins across devices
+  under `data`. Enter **Timeline Date** in the account time zone or leave
+  it empty for today. Check `available`, `query_failed` and `truncated`
+  before using recorded events. Expected events are predictions. Protect
+  access to saved executions.
 
 ## Schedule playlist items
 

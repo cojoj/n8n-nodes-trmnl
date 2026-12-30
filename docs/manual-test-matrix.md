@@ -361,6 +361,8 @@ only the test installation and verify the original state afterwards.
 | MT-134 | Plugin Setting → Remove Featured Image | Wait for the disposable render. Confirm removal and verify a second attempt reports HTTP 422. Delete the test plugin and compare the backups. |
 | MT-135 | Playlist Item → Duplicate | Back up all playlists, schedules and plugin settings. Duplicate a hidden disposable plugin on a test device. Compare the returned IDs and visibility with independent reads. Delete both test instances and check the backups. |
 | MT-136 | Account → Update Profile | Back up the profile in memory. Confirm that a wrong expected ID blocks the write. Submit the existing title bar setting and check the complete profile independently. Keep the key and personal values out of results and logs. |
+| MT-137 | Mashup → Get | Back up the plugins and playlists. Use a disposable mashup with one empty position. Compare the summary and version with an independent read. Check that the error message is absent. |
+| MT-138 | Mashup → Get Timeline | Compare today and a past date with separate API reads. Remove the disposable playlist item and plugin. Check that the mashup is gone and the original settings and playlists match the backups. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the
