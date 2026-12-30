@@ -69,6 +69,7 @@ import {
 	updateBookingSettings,
 } from './actions/roomBooking';
 import { userTheme } from './actions/userTheme';
+import { isManagedDeviceOperation } from './helpers/deviceManagement';
 
 export async function routeTrmnlOperation(
 	this: IExecuteFunctions,
@@ -266,17 +267,7 @@ async function routeJsonOperation(
 		return [await getDevicePlaylistCoverage.call(this, itemIndex)];
 	}
 
-	if (
-		resource === 'device' &&
-		(operation === 'setAutoAdvance' ||
-			operation === 'setFirmwareUpdates' ||
-			operation === 'setSleepScreen' ||
-			operation === 'setRefreshInterval' ||
-			operation === 'updateNotifications' ||
-			operation === 'rename' ||
-			operation === 'setOrientation' ||
-			operation === 'identify')
-	) {
+	if (resource === 'device' && isManagedDeviceOperation(operation)) {
 		return [await manageDevice.call(this, itemIndex, operation)];
 	}
 

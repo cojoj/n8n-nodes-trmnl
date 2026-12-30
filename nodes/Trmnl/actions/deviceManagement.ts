@@ -7,7 +7,7 @@ import {
 	matchesSettings,
 	notificationSettings,
 	supportsDeviceRequest,
-	validSleepSchedule,
+	expectedDeviceSettings,
 } from '../helpers/deviceManagement';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, requireNumericId } from '../utils';
@@ -125,49 +125,14 @@ export async function manageDevice(
 		);
 		return { deviceId, operation, queued: true };
 	}
-	const expected = { ...patch };
-	if (operation === 'setFirmwareUpdates') {
-		const { ota_enabled, firmware_channel, pinned_firmware_version } = before;
-		if (
-			typeof ota_enabled !== 'boolean' ||
-			typeof firmware_channel !== 'string' ||
-			!firmware_channel.trim() ||
-			(pinned_firmware_version !== null && typeof pinned_firmware_version !== 'string')
-		)
-			throw buildTrmnlApiError(
-				this,
-				itemIndex,
-				'TRMNL returned incomplete firmware settings. No device write was sent for this item.',
-				{ ...context, operationLabel: 'checking the firmware settings' },
-			);
-		Object.assign(expected, { firmware_channel, pinned_firmware_version });
-	}
-	if (operation === 'setAutoAdvance' || operation === 'setSleepScreen') {
-		const advance = operation === 'setAutoAdvance';
-		const key = advance ? 'auto_advance' : 'sleep_screen_enabled';
-		const { sleep_mode_enabled, sleep_start_time, sleep_end_time } = before;
-		if (typeof before[key] !== 'boolean' || (!advance && !validSleepSchedule(before)))
-			throw buildTrmnlApiError(
-				this,
-				itemIndex,
-				'TRMNL returned incomplete screen settings. No device write was sent for this item.',
-				{ ...context, operationLabel: 'checking device screen settings' },
-			);
-		if (!advance) Object.assign(expected, { sleep_mode_enabled, sleep_start_time, sleep_end_time });
-	}
-	if (operation === 'updateNotifications') {
-		for (const key of ['offline_notification_enabled', 'low_battery_notification_enabled']) {
-			if (key in patch) continue;
-			if (typeof before[key] !== 'boolean')
-				throw buildTrmnlApiError(
-					this,
-					itemIndex,
-					'TRMNL did not return the other notification setting. No device write was sent for this item.',
-					{ ...context, operationLabel: 'checking device notifications' },
-				);
-			expected[key] = before[key];
-		}
-	}
+	const verification = expectedDeviceSettings(operation, before, patch);
+	if ('message' in verification)
+		throw buildTrmnlApiError(
+			this,
+			itemIndex,
+			verification.message + ' No device write was sent for this item.',
+			{ ...context, operationLabel: verification.operationLabel },
+		);
 	await requestAccountData(
 		this,
 		{ method: 'PATCH', url, body: patch, ignoreHttpStatusErrors: true },
@@ -183,7 +148,7 @@ export async function manageDevice(
 		credential,
 	);
 	const after = await read('after');
-	if (!matchesSettings(after, expected))
+	if (!matchesSettings(after, verification.settings))
 		throw buildTrmnlApiError(
 			this,
 			itemIndex,

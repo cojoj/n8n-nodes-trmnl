@@ -2,15 +2,21 @@ import type { IDataObject } from 'n8n-workflow';
 
 import { accepted, isObject } from '../utils';
 
-export type DeviceOperation =
-	| 'setRefreshInterval'
-	| 'updateNotifications'
-	| 'rename'
-	| 'setOrientation'
-	| 'identify'
-	| 'setAutoAdvance'
-	| 'setFirmwareUpdates'
-	| 'setSleepScreen';
+const operations = [
+	'identify',
+	'rename',
+	'setAutoAdvance',
+	'setFirmwareUpdates',
+	'setOrientation',
+	'setRefreshInterval',
+	'setSleepScreen',
+	'updateNotifications',
+] as const;
+export type DeviceOperation = (typeof operations)[number];
+
+export function isManagedDeviceOperation(operation: string): operation is DeviceOperation {
+	return operations.some((value) => value === operation);
+}
 
 export function notificationSettings(value: unknown): IDataObject | undefined {
 	if (!isObject(value) || !Object.keys(value).length) return;
@@ -33,7 +39,7 @@ function integer(value: unknown): value is number {
 	return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
-export function validSleepSchedule(device: IDataObject) {
+function validSleepSchedule(device: IDataObject) {
 	const minute = (value: unknown) => integer(value) && value >= 0 && value < 1440;
 	return (
 		typeof device.sleep_mode_enabled === 'boolean' &&
@@ -82,4 +88,53 @@ export function supportsDeviceRequest(
 
 export function matchesSettings(device: IDataObject, settings: IDataObject) {
 	return Object.entries(settings).every(([key, value]) => device[key] === value);
+}
+
+// Verification also checks related fields that must remain unchanged.
+// Keep these fields out of both the PATCH request and the operation result.
+export function expectedDeviceSettings(
+	operation: DeviceOperation,
+	before: IDataObject,
+	patch: IDataObject,
+): { settings: IDataObject } | { message: string; operationLabel: string } {
+	const settings = { ...patch };
+	if (operation === 'setFirmwareUpdates') {
+		const { ota_enabled, firmware_channel, pinned_firmware_version } = before;
+		if (
+			typeof ota_enabled !== 'boolean' ||
+			typeof firmware_channel !== 'string' ||
+			!firmware_channel.trim() ||
+			(pinned_firmware_version !== null && typeof pinned_firmware_version !== 'string')
+		)
+			return {
+				message: 'TRMNL returned incomplete firmware settings.',
+				operationLabel: 'checking the firmware settings',
+			};
+		Object.assign(settings, { firmware_channel, pinned_firmware_version });
+	}
+	if (operation === 'setAutoAdvance' || operation === 'setSleepScreen') {
+		const advance = operation === 'setAutoAdvance';
+		const key = advance ? 'auto_advance' : 'sleep_screen_enabled';
+		if (typeof before[key] !== 'boolean' || (!advance && !validSleepSchedule(before)))
+			return {
+				message: 'TRMNL returned incomplete screen settings.',
+				operationLabel: 'checking device screen settings',
+			};
+		if (!advance) {
+			const { sleep_mode_enabled, sleep_start_time, sleep_end_time } = before;
+			Object.assign(settings, { sleep_mode_enabled, sleep_start_time, sleep_end_time });
+		}
+	}
+	if (operation === 'updateNotifications') {
+		for (const key of ['offline_notification_enabled', 'low_battery_notification_enabled']) {
+			if (key in patch) continue;
+			if (typeof before[key] !== 'boolean')
+				return {
+					message: 'TRMNL did not return the other notification setting.',
+					operationLabel: 'checking device notifications',
+				};
+			settings[key] = before[key];
+		}
+	}
+	return { settings };
 }
