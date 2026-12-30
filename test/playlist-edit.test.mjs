@@ -363,3 +363,161 @@ describe('Playlist editing', () => {
 		);
 	});
 });
+
+describe('Playlist duplication', () => {
+	const duplicate = { ...item, operation: 'duplicate', confirmDuplicateItem: true };
+	const original = { ...b, plugin_setting_id: 45, mashup_id: null, visible: false };
+	const copy = { ...c, visible: true, plugin_setting: { name: secret } };
+	const before = ok([a, original]);
+	const after = ok([a, copy, original]);
+	it('keeps confirmations independent on reload and ignores stale fields', () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const { duplicateItemNotice, ...saved } = reloadNode({
+				typeVersion,
+				parameters: { ...remove, ...add, ...duplicate },
+			}).parameters;
+			assert.deepEqual(saved, duplicate);
+			assert.equal(duplicateItemNotice, '');
+		}
+		const control = new Trmnl().description.properties.find(
+			(p) => p.name === 'confirmDuplicateItem',
+		);
+		assert.equal(control.default, false);
+		assert.equal(control.noDataExpression, true);
+	});
+	it('requires a fixed confirmation, valid IDs and no automatic retries', async () => {
+		for (const patch of [
+			...[undefined, 1, 'true', '={{true}}', false].map((confirmDuplicateItem) => ({
+				confirmDuplicateItem,
+			})),
+			{ deviceId: 0 },
+			{ playlistItemId: '22/more' },
+		]) {
+			const { run, calls } = setup({ ...duplicate, confirmRemoveItem: true, ...patch });
+			assert.ok((await run())[0].json.error);
+			assert.equal(calls.length, 0);
+		}
+		const retry = setup(duplicate);
+		retry.context.getNode().retryOnFail = true;
+		assert.match((await retry.run())[0].json.error, /Retry On Fail/);
+		assert.equal(retry.calls.length, 0);
+	});
+	it('returns the copy visibility from the device and never forwards nested plugin data', async () => {
+		const { run, calls } = setup(duplicate, [before, ok({ ...copy, visible: false }), after], {
+			continueOnFail: false,
+		});
+		assert.deepEqual(await run(), [
+			{
+				json: {
+					operation: 'duplicate',
+					success: true,
+					deviceId: 11,
+					playlistItemId: 23,
+					sourcePlaylistItemId: 22,
+					pluginSettingId: 77,
+					visible: true,
+				},
+				pairedItem: { item: 0 },
+			},
+		]);
+		assert.deepEqual(
+			calls.map(({ request: r }) => [r.method, r.url, r.body]),
+			[
+				['GET', url + list, undefined],
+				['POST', url + single + '/duplicates', undefined],
+				['GET', url + list, undefined],
+			],
+		);
+		for (const { auth, request: r } of calls) {
+			assert.equal(auth, 'trmnlAccountApi');
+			assert.ok(r.disableFollowRedirect && r.returnFullResponse && r.ignoreHttpStatusErrors);
+		}
+	});
+	it('keeps mashup IDs separate from plugin setting IDs', async () => {
+		const src = { ...b, mashup_id: 77, visible: true };
+		const dst = { id: 24, device_id: 11, mashup_id: 45, visible: false };
+		const { run } = setup(duplicate, [ok([src]), ok(dst), ok([dst, src])]);
+		const [result] = await run();
+		assert.deepEqual(result.json, {
+			operation: 'duplicate',
+			deviceId: 11,
+			success: true,
+			sourcePlaylistItemId: 22,
+			playlistItemId: 24,
+			mashupId: 45,
+			visible: false,
+		});
+	});
+	it('stops before the write on missing or ambiguous source data', async () => {
+		for (const rows of [
+			[a],
+			[b],
+			[{ ...original, device_id: 9 }],
+			[{ ...original, mashup_id: 7 }],
+			[{ ...original, plugin_setting_id: 0 }],
+			[original, original],
+		]) {
+			const { run, calls } = setup(duplicate, [ok(rows)]);
+			assert.ok((await run())[0].json.error);
+			assert.deepEqual(
+				calls.map((c) => c.request.method),
+				['GET'],
+			);
+		}
+	});
+	it('rejects reused targets, wrong IDs, wrong types and changes to other rows without replay', async () => {
+		const other = { ...a, mashup_id: 95 };
+		for (const replies of [
+			...[
+				{ id: 22 },
+				{ device_id: 3 },
+				{ plugin_setting_id: 45 },
+				{ plugin_setting_id: null, mashup_id: 99 },
+				{ plugin_setting: { id: 45 } },
+				{ mashup_id: 2 },
+			].map((overrides) => [before, ok({ ...copy, ...overrides })]),
+			[before, new Error(secret)],
+			[before, { statusCode: 503, body: secret }],
+			[ok([other, original]), ok(copy), after],
+			[ok([{ ...a, plugin_setting_id: 77 }, original]), ok(copy)],
+			...[
+				[original, a, copy],
+				[a, copy],
+				[a, original],
+				[a, original, { ...copy, visible: 1 }],
+				[a, { ...original, visible: true }, copy],
+				[a, original, { ...copy, plugin_setting: { id: 45 } }],
+				[a, original, { ...copy, plugin_setting_id: 4 }],
+				[a, original, { ...copy, mashup_id: 5 }],
+				[a, original, copy, { ...copy, id: 29 }],
+			].map((rows) => [before, ok(copy), ok(rows)]),
+		]) {
+			const { run, calls } = setup(duplicate, replies);
+			const [failed] = await run();
+			assert.ok(failed.json.error);
+			assert.equal(JSON.stringify(failed).includes(secret), false);
+			assert.equal(calls.length, replies.length);
+			assert.equal(calls.filter((c) => c.request.method === 'POST').length, 1);
+		}
+	});
+	it('isolates rate limits and uses the same credential for all calls per input', async () => {
+		const { run, calls } = setup(
+			duplicate,
+			[before, { statusCode: 429, headers: { 'retry-after': '6' } }, before, ok(copy), after],
+			{
+				inputItems: [{ json: {} }, { json: {} }],
+				credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+			},
+		);
+		const [first, second] = await run();
+		assert.equal(first.pairedItem.item, 0);
+		assert.equal(first.json.retryAfter, '6');
+		assert.match(first.json.error, /Leave Retry On Fail off/);
+		assert.equal(second.pairedItem.item, 1);
+		assert.equal(second.json.playlistItemId, 23);
+		assert.deepEqual(
+			calls.map((c) => c.key),
+			['first', 'first', 'second', 'second', 'second'],
+		);
+	});
+});

@@ -268,6 +268,7 @@ async function routeJsonOperation(
 			operation === 'resetAppearance' ||
 			operation === 'setDuration' ||
 			operation === 'addToDevice' ||
+			operation === 'duplicate' ||
 			operation === 'removeFromDevice' ||
 			operation === 'reorder')
 	) {

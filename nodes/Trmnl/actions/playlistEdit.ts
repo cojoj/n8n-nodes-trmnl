@@ -8,9 +8,9 @@ import {
 	parseAppearance,
 	verifiesAppearance,
 } from '../helpers/appearance';
-import { bulkIds, isDevicePlaylist, verifiesInsertion } from '../helpers/playlist';
+import { bulkIds, isDevicePlaylist, playlistTarget, verifiesInsertion } from '../helpers/playlist';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
-import { accepted, requireNumericId, unwrapValidationResult } from '../utils';
+import { accepted, nodeForError, requireNumericId, unwrapValidationResult } from '../utils';
 import { checkAppearance } from './displayCatalog';
 
 type Edit =
@@ -22,13 +22,19 @@ type Edit =
 	| { operation: 'move'; playlistItemId: number; position: number }
 	| { operation: 'setDuration'; playlistItemId: number; duration: number | null }
 	| { operation: 'addToDevice'; pluginSettingId: number }
+	| { operation: 'duplicate'; playlistItemId: number }
 	| { operation: 'removeFromDevice'; playlistItemId: number }
 	| { operation: 'reorder'; playlistItemIds: number[] };
 
 function readEdit(ctx: IExecuteFunctions, itemIndex: number, operation: Edit['operation']) {
 	const node = ctx.getNode();
-	const fail = (message: string) => new NodeOperationError(node, message, { itemIndex });
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(node), message, { itemIndex });
 	if (node.retryOnFail) throw fail('Turn off Retry On Fail before editing the playlist.');
+	if (operation === 'duplicate' && node.parameters.confirmDuplicateItem !== true)
+		throw fail(
+			'Enable Confirm Duplication after checking the device. A copy can be visible even when the source is hidden.',
+		);
 	if (operation === 'removeFromDevice' && node.parameters.confirmRemoveItem !== true)
 		throw fail('Enable Confirm Removal before removing a playlist item.');
 	const param = (key: string, fallback = ''): unknown => {
@@ -89,6 +95,7 @@ function editRequest(edit: Edit, listUrl: string): IHttpRequestOptions {
 	if (edit.operation === 'addToDevice')
 		return { method: 'POST', url: listUrl, body: { plugin_setting_id: edit.pluginSettingId } };
 	const url = '/api/playlists/items/' + edit.playlistItemId;
+	if (edit.operation === 'duplicate') return { method: 'POST', url: url + '/duplicates' };
 	if (edit.operation === 'removeFromDevice') return { method: 'DELETE', url };
 	if ('appearance' in edit) return { method: 'PATCH', url, body: edit.appearance };
 	const body =
@@ -134,6 +141,12 @@ export async function editPlaylist(
 	const ids = before.map((row) => row.id);
 	if ('playlistItemId' in edit && !ids.includes(edit.playlistItemId))
 		throw fail('The item is absent from this device. Check List by Device and your device access.');
+	const source =
+		edit.operation === 'duplicate'
+			? playlistTarget(before[ids.indexOf(edit.playlistItemId)])
+			: undefined;
+	if (edit.operation === 'duplicate' && !source)
+		throw fail('Select a playlist item with one plugin setting or mashup.');
 	if ('appearance' in edit && !hasAppearanceState(before[ids.indexOf(edit.playlistItemId)]))
 		throw buildTrmnlApiError(
 			this,
@@ -160,6 +173,18 @@ export async function editPlaylist(
 			if (value.device_id !== deviceId) return;
 			const id = value.id;
 			if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return;
+			if (edit.operation === 'duplicate') {
+				const copy = playlistTarget(value);
+				if (
+					!source ||
+					!copy ||
+					source.key !== copy.key ||
+					ids.includes(id) ||
+					before.some((row) => row[copy.key] === copy.id)
+				)
+					return;
+				return { id, copy };
+			}
 			if (edit.operation === 'addToDevice')
 				return value.plugin_setting_id === edit.pluginSettingId && !ids.includes(id)
 					? { id }
@@ -173,6 +198,36 @@ export async function editPlaylist(
 	);
 	// row_order is an internal sort key. The array index is the public position.
 	const after = await read('after');
+	const mismatch = () =>
+		buildTrmnlApiError(
+			this,
+			itemIndex,
+			'The device playlist does not confirm the change. Check List by Device before sending another request.',
+			context,
+		);
+	if (edit.operation === 'duplicate') {
+		const { id, copy } = result;
+		const added = after.find((row) => row.id === id);
+		if (
+			!added ||
+			!copy ||
+			typeof id !== 'number' ||
+			typeof added.visible !== 'boolean' ||
+			!verifiesInsertion(before, after, id, ['mashup_id', 'visible']) ||
+			playlistTarget(added)?.key !== copy.key ||
+			added[copy.key] !== copy.id
+		)
+			throw mismatch();
+		return {
+			success: true,
+			operation,
+			deviceId,
+			sourcePlaylistItemId: edit.playlistItemId,
+			playlistItemId: id,
+			visible: added.visible,
+			...(copy.key === 'mashup_id' ? { mashupId: copy.id } : { pluginSettingId: copy.id }),
+		};
+	}
 	const matchesOrder = (expected: number[]) =>
 		after.length === expected.length && after.every((row, i) => row.id === expected[i]);
 	const confirmed = () => {
@@ -206,13 +261,7 @@ export async function editPlaylist(
 				return matchesOrder(ids.filter((id) => id !== edit.playlistItemId));
 		}
 	};
-	if (!confirmed())
-		throw buildTrmnlApiError(
-			this,
-			itemIndex,
-			'The device playlist does not confirm the change. Check List by Device before sending another request.',
-			context,
-		);
+	if (!confirmed()) throw mismatch();
 	return {
 		success: true,
 		deviceId,

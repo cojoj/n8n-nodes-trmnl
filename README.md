@@ -46,7 +46,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
-| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
+| TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Duplicate, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
@@ -104,7 +104,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Plugin Setting → Generate Featured Image and Remove Featured Image                   | `content`            |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
 | Save From Device with the default overwrite protection                               | `read` and `content` |
-| Playlist Item → Move, Set Duration, Add to Device and Reorder                        | `read` and `content` |
+| Playlist Item → Move, Set Duration, Add to Device, Duplicate and Reorder             | `read` and `content` |
 | Playlist Item → Set Appearance and Reset Appearance                                  | `read` and `content` |
 | Playlist Item → Remove From Device                                                   | `read` and `delete`  |
 | Other playlist writes, Update Data, Write Markup, and Restore Markup Version         | `content`            |
@@ -779,6 +779,12 @@ a scheduled switch can change item IDs. Leave **Retry On Fail** off.
 - **Add to Device** adds an existing plugin installation. Supply its numeric
   **Plugin Setting ID** from **Plugin Setting → List**. Use the returned
   `playlistItemId` for subsequent edits.
+- **Duplicate** creates a copy of the plugin setting or mashup on the same
+  device. The copy can be visible even when the source is hidden. Check
+  the device and item IDs before you enable **Confirm Duplication**.
+  Each input creates a copy. The output includes `sourcePlaylistItemId`,
+  the new `playlistItemId`, its `visible` value and the new
+  `pluginSettingId` or `mashupId`. Check the schedule separately.
 - **Reorder** takes one input item with all current playlist item IDs in
   the required order. Use a JSON array such as `[302, 301, 303]`. Include
   each ID exactly once, including hidden items. Aggregate the rows from

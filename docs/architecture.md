@@ -152,7 +152,7 @@ true confirms only that TRMNL queued the request. No Device Display API
 request is necessary.
 
 Playlist Item edits use a fixed device ID and a single resolved Account API
-credential for each input item. Move, Set Duration, Add to Device, Reorder,
+credential for each input item. Move, Set Duration, Add to Device, Duplicate, Reorder,
 Remove From Device, Set Appearance and Reset Appearance require read access
 for checks before and after the write. Validate membership before item
 writes and the complete ID set before Reorder. Compare the returned list
@@ -160,6 +160,12 @@ order by item ID. Never use `row_order`
 as a position. These checks do not lock the playlist. Disable retries and
 redirects. Only a saved boolean can authorize removal. Keep the existing
 visibility and scheduling operations unchanged.
+
+Duplicate requires a separate fixed confirmation. Verify one new item
+and a different plugin setting or mashup ID of the same type. Check
+that the other items keep their order, visibility and assignments. Read the new
+visibility from the device playlist. Never assume a hidden source
+creates a hidden copy. Keep nested plugin settings out of the result.
 
 Plugin Catalog and Recipe discovery uses GET requests. List Categories uses the
 public categories endpoint without credentials. Use the Account API for
