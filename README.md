@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
-| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
+| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
@@ -64,8 +64,8 @@ examine the possible side effects. Leave it off for **Start Refresh** and
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
   A developer license is required. Use this key for Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
-  compatible Plugin Setting operations. List Models, List Palettes, and
-  List Categories are public. Use Private Plugin
+  compatible Plugin Setting operations. Firmware lookups, List Models,
+  List Palettes and List Categories are public. Use Private Plugin
   Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
 - **TRMNL Polling Header Auth API** stores the custom header name and value used
   to authenticate incoming Polling requests. Configure the same pair in TRMNL.
@@ -82,6 +82,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Operation                                                                            | Required capability  |
 | ------------------------------------------------------------------------------------ | -------------------- |
 | Device → List Models and List Palettes                                               | None                 |
+| Device → List Firmware, Get Firmware and List Flash Firmware                         | None                 |
 | Plugin Catalog → List Categories                                                     | None                 |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
@@ -313,6 +314,22 @@ sending another write. The first request may have changed the device.
 **Identify** returns `queued: true` when TRMNL accepts the request. The
 screen can appear at the next check-in. The response cannot confirm
 physical delivery. A second request can queue another identification.
+
+### Check firmware versions
+
+Use **Device → List Firmware** to get one item per model. Compare
+`latest` with the version on your device. Each item includes a download
+URL and a `versions` list. Before the first release, `latest` and `url`
+can be null.
+
+For **Get Firmware**, set **Firmware Model** to `{{ $json.model }}` from
+List Firmware. For example, use `v2` for TRMNL X.
+
+**List Flash Firmware** returns one item per web flasher model. Its
+`keyname` can differ from the stable firmware model. Each build has a
+version and a URL. Some builds also include an `elf_url` for debug symbols.
+These operations read public metadata only. They do not download files
+or install firmware.
 
 ## Diagnose a device
 

@@ -48,7 +48,14 @@ export class Trmnl implements INodeType {
 					},
 					hide: {
 						markupAuthentication: ['none'],
-						operation: ['listModels', 'listPalettes', 'listCategories'],
+						operation: [
+							'listModels',
+							'listPalettes',
+							'listCategories',
+							'listFirmware',
+							'getFirmware',
+							'listFlashFirmware',
+						],
 					},
 				},
 			},

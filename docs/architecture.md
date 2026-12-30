@@ -180,6 +180,11 @@ or keyname on a detail read. Treat recipe markup as data. Return only the
 requested sizes that TRMNL supplies. Do not evaluate Liquid or install a
 recipe.
 
+Firmware reads use the public API without credentials. Keep the stable
+model and web flasher keyname separate. Reserve the `flash` path for the
+flasher catalog. Check the requested model on a detail read. Treat build
+URLs as data. Never follow them.
+
 List Models and List Palettes use the public catalogs without credentials.
 Keep the order of the model's palette IDs when filtering. If the model
 has no palette IDs, return an empty list and reject palette selections

@@ -279,6 +279,17 @@ exports out of test evidence. Check each confirmation before execution.
 Delete the disposable plugin. Check the original plugin settings,
 playlists, order, appearance, schedules, saved playlists and switches.
 
+## Public firmware
+
+Use no credential. Compare the node output with separate public API reads.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-82 | Device → List Firmware | Compare each model, latest version and release list with `/api/firmware`. |
+| MT-83 | Device → Get Firmware | Use the model from each list item. Check that the details match that model. Reject `flash` before HTTP. |
+| MT-84 | Device → List Flash Firmware | Compare each keyname, build and optional debug URL with `/api/firmware/flash`. Do not fetch any binaries. |
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.
