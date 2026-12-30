@@ -40,6 +40,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | Node | Resource | Operations |
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
+| TRMNL | Account | Get Profile |
 | TRMNL | App | List, List Installations |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Search Insights |
 | TRMNL | Markup | Render |
@@ -65,7 +66,7 @@ examine the possible side effects. Leave it off for **Start Refresh** and
 - **TRMNL Private Plugin API** stores a saved Private Plugin Webhook URL or its
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
-  A developer license is required. Use this key for App, Author, Markup Render, Device,
+  A developer license is required. Use this key for Account, App, Author, Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
   compatible Plugin Setting operations. Platform and firmware lookups,
   List Models, List Palettes and List Categories are public. Use Private Plugin
@@ -112,6 +113,17 @@ If the key is an expression, n8n evaluates it separately for each input item.
 they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
+
+## Read the account profile
+
+Use **Account → Get Profile** with the **TRMNL Account API**. It returns
+the account ID, locale, time zone, UTC offset and title bar setting.
+Use `time_zone_iana` when you schedule a workflow for the account.
+
+Enable **Include Personal Data** only if you need names, email addresses
+or the account name. Protect saved executions. TRMNL can return the API
+key in the profile response. The node omits that field in both modes.
+The credential test still uses the device list.
 
 ## Find apps and installations
 

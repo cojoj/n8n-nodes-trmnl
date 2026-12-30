@@ -18,6 +18,7 @@ const resourceProperty: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
+		{ name: 'Account', value: 'account' },
 		{ name: 'App', value: 'app' },
 		{ name: 'Async Polling', value: 'asyncPolling' },
 		{ name: 'Author', value: 'author' },
@@ -52,6 +53,32 @@ const resourceProperty: INodeProperties = {
 
 export const trmnlProperties: INodeProperties[] = [
 	resourceProperty,
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['account'] } },
+		options: [
+			{
+				name: 'Get Profile',
+				value: 'getProfile',
+				description: 'Read the current account ID, locale, time zone and display settings',
+				action: 'Get an account profile',
+			},
+		],
+		default: 'getProfile',
+	},
+	{
+		displayName: 'Include Personal Data',
+		name: 'includeProfileDetails',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['account'], operation: ['getProfile'] } },
+		description:
+			'Whether to include the account name, personal names and email addresses. Protect saved executions.',
+	},
 	{
 		displayName: 'Operation',
 		name: 'operation',
