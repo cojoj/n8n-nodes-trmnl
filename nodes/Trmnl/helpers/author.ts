@@ -78,6 +78,42 @@ function nullableText(value: unknown): value is string | null {
 	return value === null || typeof value === 'string';
 }
 
+function errorKey(row: IDataObject) {
+	const { kind, subject_id, owner, message } = row;
+	if (
+		(kind !== 'recipe' && kind !== 'third_party') ||
+		!count(subject_id) ||
+		subject_id === 0 ||
+		typeof owner !== 'string' ||
+		!['author', 'upstream', 'installer_connection', 'installer_setup'].includes(owner) ||
+		typeof message !== 'string'
+	)
+		return;
+	return { kind, subject_id, owner, message };
+}
+
+export function authorErrorKey(input: unknown) {
+	let row: unknown = input;
+	if (typeof input === 'string') {
+		try {
+			row = JSON.parse(input);
+		} catch {
+			return;
+		}
+	}
+	if (!accepted(row)) return;
+	const key = errorKey(row);
+	// A lone surrogate cannot make the round trip through a URL query unchanged.
+	if (
+		!key ||
+		!key.message.trim() ||
+		key.message.includes('\0') ||
+		/\p{Surrogate}/u.test(key.message)
+	)
+		return;
+	return key;
+}
+
 export function pluginErrors(data: unknown, includeMessage: boolean): IDataObject[] | undefined {
 	if (!Array.isArray(data)) return;
 	const items = [];
@@ -94,13 +130,8 @@ export function pluginErrors(data: unknown, includeMessage: boolean): IDataObjec
 			hidden,
 		} = row;
 		if (
-			(kind !== 'recipe' && kind !== 'third_party') ||
-			!count(subject_id) ||
-			subject_id === 0 ||
+			!errorKey(row) ||
 			!nullableText(plugin_name) ||
-			typeof owner !== 'string' ||
-			!['author', 'upstream', 'installer_connection', 'installer_setup'].includes(owner) ||
-			typeof message !== 'string' ||
 			!count(occurrences) ||
 			!isTimestamp(last_seen) ||
 			typeof hidden !== 'boolean'
