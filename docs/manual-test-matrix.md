@@ -309,6 +309,8 @@ Use the Account API. Compare the output with separate authenticated reads.
 | --- | --- | --- |
 | MT-87 | App → List | Compare the app keys and installation flags with `/api/apps`. |
 | MT-88 | App → List Installations | Check each active installation against `/api/apps/installations`. An empty list returns no items. |
+| MT-96 | App → Install | Back up the catalog, installations, devices and playlists. Use an uninstalled app without charges or device bindings. Check the returned key and UUID against List Installations. Install again and verify the same UUID. |
+| MT-97 | App → Uninstall | Target only the new disposable installation. Check there are no associated resources and confirm removal. Verify the empty 204, the installation list, catalog and original device and playlist state. |
 
 ## Author analytics
 

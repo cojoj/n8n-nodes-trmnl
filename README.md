@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile |
-| TRMNL | App | List, List Installations |
+| TRMNL | App | Install, List, List Installations, Uninstall |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
@@ -90,6 +90,8 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Plugin Catalog → List Categories                                                     | None                 |
 | Platform → Get Framework and Get Server IPs                                          | None                 |
 | Account → Get Profile                                                                | `profile`            |
+| App → Install                                                                        | `apps`               |
+| App → Uninstall                                                                      | `delete`             |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
@@ -126,17 +128,25 @@ or the account name. Protect saved executions. TRMNL can return the API
 key in the profile response. The node omits that field in both modes.
 The credential test still uses the device list.
 
-## Find apps and installations
+## Manage app installations
 
-Use the **TRMNL Account API** for both operations.
+Use the **TRMNL Account API**. Leave **Retry On Fail** off for changes.
 
 - **App → List** returns one item per available app. Use `app_key` to
   identify the app and `installed` to check its status on your account.
 - **App → List Installations** returns one item per active installation.
   The `id` is the installation UUID. The `summary` can be null. If you have
   no installations, the operation returns no items.
+- **App → Install** takes the app key and returns the installation.
+  If the app is already installed, TRMNL returns its existing installation.
+  Never assume a returned installation is safe to remove.
+- **App → Uninstall** takes an installation UUID. Check the target with
+  **List Installations** before enabling **Confirm Uninstall**. This
+  permanently removes related calendars, fleet memberships and device
+  bindings for each input item. A successful response includes `success`,
+  `operation` and `id`.
 
-Both operations read account data. They do not install or remove apps.
+If a write is interrupted, check **List Installations** before trying again.
 
 ## Check plugin analytics and demand
 

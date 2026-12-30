@@ -25,7 +25,7 @@ function setup(parameters, responses = [], options = {}) {
 		calls.push({ auth, req, key: opts.credentialsDecrypted.data.apiKey });
 		return responses[calls.length - 1];
 	};
-	return { calls, run: async () => (await new Trmnl().execute.call(context))[0] };
+	return { context, calls, run: async () => (await new Trmnl().execute.call(context))[0] };
 }
 describe('App', () => {
 	it('requires the account key and clears stale controls when reloaded', () => {
@@ -126,5 +126,149 @@ describe('App', () => {
 		assert.equal(result[0].json.retryAfter, '7');
 		assert.ok(!JSON.stringify(result).includes('private'));
 		assert.deepEqual(result[1].json, active);
+	});
+});
+
+describe('App installation changes', () => {
+	const install = { resource: 'app', operation: 'install', appKey: 'demo' };
+	const uninstall = {
+		resource: 'app',
+		operation: 'uninstall',
+		appInstallationId: active.id,
+		confirmUninstallApp: true,
+	};
+	const removed = { statusCode: 204, body: '' };
+
+	it('keeps confirmations fixed and only saves the selected operation fields', () => {
+		const { properties } = new Trmnl().description;
+		assert.equal(properties.find((p) => p.name === 'confirmUninstallApp').noDataExpression, true);
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			for (const p of [list, installed, install, uninstall]) {
+				assert.deepEqual(
+					reloadNode({ typeVersion, parameters: { ...install, ...uninstall, ...p } }).parameters,
+					p,
+				);
+			}
+			const fresh = reloadNode({
+				typeVersion,
+				parameters: { ...uninstall, confirmUninstallApp: undefined },
+			});
+			assert.equal(fresh.parameters.confirmUninstallApp, false);
+		}
+	});
+
+	it('accepts a matching existing installation without claiming it was created', async () => {
+		const t = setup({ ...install, appKey: ' demo ' }, [ok({ ...active, private: true })]);
+		assert.deepEqual(await t.run(), [{ json: active, pairedItem: { item: 0 } }]);
+		assert.equal(t.calls.length, 1);
+		const [{ auth, req }] = t.calls;
+		assert.equal(auth, 'trmnlAccountApi');
+		assert.equal(req.method, 'POST');
+		assert.equal(req.url, 'https://trmnl.com/api/apps/installations');
+		assert.deepEqual(req.body, { app_key: 'demo' });
+		assert.equal(req.disableFollowRedirect, true);
+		assert.equal(req.ignoreHttpStatusErrors, true);
+	});
+
+	it('removes just the confirmed UUID and requires an empty 204', async () => {
+		const t = setup({ ...uninstall, appInstallationId: active.id.toUpperCase() }, [removed]);
+		assert.deepEqual(await t.run(), [
+			{ json: { success: true, operation: 'uninstall', id: active.id }, pairedItem: { item: 0 } },
+		]);
+		assert.equal(t.calls.length, 1);
+		const [{ auth, req }] = t.calls;
+		assert.equal(auth, 'trmnlAccountApi');
+		assert.equal(req.method, 'DELETE');
+		assert.equal(req.url, 'https://trmnl.com/api/apps/installations/' + active.id);
+		assert.equal(req.body, undefined);
+		assert.equal(req.ignoreHttpStatusErrors, true);
+		assert.equal(req.disableFollowRedirect, true);
+	});
+
+	it('stops before sending on unsafe input, dynamic confirmations, retries or expression failures', async () => {
+		for (const p of [
+			...[false, 'true', 1, '={{true}}', undefined].map((confirmUninstallApp) => ({
+				...uninstall,
+				confirmUninstallApp,
+			})),
+			...['', null, 2, {}, '../app', active.id + '/extra', 'fleet'].map((appInstallationId) => ({
+				...uninstall,
+				appInstallationId,
+			})),
+			...['', null, 2, {}, 'bad key', '/demo'].map((appKey) => ({ ...install, appKey })),
+		]) {
+			const t = setup(p);
+			await assert.rejects(t.run, NodeOperationError);
+			assert.deepEqual(t.calls, []);
+		}
+		for (const p of [install, uninstall]) {
+			const t = setup(p);
+			t.context.getNode().retryOnFail = true;
+			await assert.rejects(t.run, /Retry On Fail/);
+			t.context.getNode().retryOnFail = false;
+			const read = t.context.getNodeParameter;
+			t.context.getNodeParameter = (name, ...args) => {
+				if (['appKey', 'appInstallationId'].includes(name)) throw new Error('private');
+				return read(name, ...args);
+			};
+			await assert.rejects(
+				t.run,
+				(error) => error instanceof NodeOperationError && !error.message.includes('private'),
+			);
+			assert.deepEqual(t.calls, []);
+		}
+	});
+
+	it('rejects mismatched acknowledgments and never replays ambiguous writes', async () => {
+		for (const [p, response] of [
+			[install, ok({ ...active, app_key: 'other' })],
+			[install, ok([active])],
+			[install, ok({ ...active, id: 'other' })],
+			[install, { statusCode: 200, body: { data: active, success: false } }],
+			[install, removed],
+			[uninstall, ok({})],
+			[uninstall, { ...removed, body: { error: 'private' } }],
+		]) {
+			const t = setup(p, [response]);
+			await assert.rejects(
+				t.run,
+				(error) => error instanceof NodeApiError && error.message.includes('List Installations'),
+			);
+			assert.equal(t.calls.length, 1);
+		}
+	});
+
+	it('preserves per-item authentication, pairing and safe guidance for both writes', async () => {
+		for (const p of [install, uninstall]) {
+			const t = setup(
+				p,
+				[
+					{ statusCode: 429, headers: { 'retry-after': '7' }, body: { error: 'private' } },
+					{ statusCode: 403, body: { error: 'private' } },
+					p === install ? ok(active) : removed,
+				],
+				{
+					continueOnFail: true,
+					inputItems: [1, 2, 3].map(() => ({ json: {} })),
+					credentialsByItem: ['first', 'second', 'third'].map((apiKey) => ({
+						trmnlAccountApi: { apiKey },
+					})),
+				},
+			);
+			const rows = await t.run();
+			assert.deepEqual(
+				t.calls.map((c) => c.key),
+				['first', 'second', 'third'],
+			);
+			assert.deepEqual(
+				rows.map((r) => r.pairedItem.item),
+				[0, 1, 2],
+			);
+			assert.equal(rows[0].json.retryAfter, '7');
+			assert.match(rows[0].json.error, /Leave Retry On Fail off/);
+			assert.match(rows[1].json.error, p === install ? /apps access/ : /delete access/);
+			assert.equal(rows[2].json.id, active.id);
+			assert.equal(JSON.stringify(rows).includes('private'), false);
+		}
 	});
 });

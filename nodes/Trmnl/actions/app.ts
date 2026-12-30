@@ -1,32 +1,43 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 
+import { NodeOperationError } from 'n8n-workflow';
+
 import { isTimestamp } from '../helpers/diagnostics';
 import { nonEmpty } from '../helpers/discovery';
 import { requestAccountData } from '../transport';
-import { accepted } from '../utils';
+import { accepted, nodeForError } from '../utils';
 
 type Operation = 'list' | 'listInstallations';
 const installationId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function installation(row: unknown) {
+	if (!accepted(row)) return;
+	const { id, app_key, name, summary, created_at } = row;
+	if (
+		!nonEmpty(id) ||
+		!installationId.test(id) ||
+		!nonEmpty(app_key) ||
+		!nonEmpty(name) ||
+		!isTimestamp(created_at) ||
+		(summary !== null && typeof summary !== 'string')
+	)
+		return;
+	return { id, app_key, name, summary, created_at };
+}
 
 function appRows(data: unknown, installations: boolean) {
 	if (!Array.isArray(data)) return;
 	const items: IDataObject[] = [];
 	const seen = new Set<string>();
 	for (const row of data) {
-		if (!accepted(row) || !nonEmpty(row.app_key) || !nonEmpty(row.name)) return;
-		const { app_key, name, id, summary, created_at, installed, tagline } = row;
 		if (installations) {
-			if (
-				!nonEmpty(id) ||
-				!installationId.test(id) ||
-				seen.has(id.toLowerCase()) ||
-				!isTimestamp(created_at) ||
-				(summary !== null && typeof summary !== 'string')
-			)
-				return;
-			seen.add(id.toLowerCase());
-			items.push({ id, app_key, name, summary, created_at });
+			const entry = installation(row);
+			if (!entry || seen.has(entry.id.toLowerCase())) return;
+			seen.add(entry.id.toLowerCase());
+			items.push(entry);
 		} else {
+			if (!accepted(row) || !nonEmpty(row.app_key) || !nonEmpty(row.name)) return;
+			const { app_key, name, installed, tagline } = row;
 			if (seen.has(app_key) || typeof installed !== 'boolean' || typeof tagline !== 'string')
 				return;
 			seen.add(app_key);
@@ -58,5 +69,62 @@ export async function listApps(
 		},
 		(status, data, body) =>
 			status === 200 && accepted(body) ? appRows(data, installations) : undefined,
+	);
+}
+
+export async function changeAppInstallation(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	operation: 'install' | 'uninstall',
+): Promise<IDataObject> {
+	const node = ctx.getNode();
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(node), message, { itemIndex });
+	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing app installations.');
+	if (operation === 'uninstall' && node.parameters.confirmUninstallApp !== true)
+		throw fail('Enable Confirm Uninstall to permanently remove the installation and its data.');
+
+	let value: unknown;
+	try {
+		value = ctx.getNodeParameter(
+			operation === 'install' ? 'appKey' : 'appInstallationId',
+			itemIndex,
+			'',
+		);
+	} catch {
+		throw fail('Could not evaluate the app parameter for this item.');
+	}
+	const target = typeof value === 'string' ? value.trim() : '';
+	const context = {
+		resource: 'app',
+		target: 'app installation',
+		operation,
+		itemIndex,
+		write: true,
+	};
+	const url = '/api/apps/installations';
+	if (operation === 'install') {
+		if (!/^[a-z0-9][a-z0-9_-]*$/.test(target)) throw fail('Supply an App Key from List.');
+		return requestAccountData(
+			ctx,
+			{ method: 'POST', url, body: { app_key: target }, ignoreHttpStatusErrors: true },
+			{ ...context, operationLabel: 'installing an app' },
+			(status, data, body) => {
+				const entry = installation(data);
+				return status === 200 && accepted(body) && entry?.app_key === target ? entry : undefined;
+			},
+		);
+	}
+	if (!installationId.test(target))
+		throw fail('Supply the installation UUID from List Installations.');
+	const id = target.toLowerCase();
+	return requestAccountData(
+		ctx,
+		{ method: 'DELETE', url: url + '/' + id, ignoreHttpStatusErrors: true },
+		{ ...context, operationLabel: 'uninstalling an app' },
+		(status, _data, body) =>
+			status === 204 && (body == null || body === '')
+				? { success: true, operation, id }
+				: undefined,
 	);
 }
