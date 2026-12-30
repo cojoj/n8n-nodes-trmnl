@@ -8,6 +8,7 @@ export function nodeForError(node: INode): INode {
 		node.parameters?.discoveryCursor === undefined &&
 		node.parameters?.recipeCustomFields === undefined &&
 		node.parameters?.pluginFields === undefined &&
+		node.parameters?.pluginFiles === undefined &&
 		node.parameters?.pluginChanges === undefined
 	)
 		return node;
@@ -16,6 +17,7 @@ export function nodeForError(node: INode): INode {
 	delete parameters.discoveryCursor;
 	delete parameters.recipeCustomFields;
 	delete parameters.pluginFields;
+	delete parameters.pluginFiles;
 	delete parameters.pluginChanges;
 	return { ...node, parameters };
 }

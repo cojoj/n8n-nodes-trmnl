@@ -13,6 +13,7 @@ import {
 import { discovery } from './actions/discovery';
 import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
 import { editPlaylist } from './actions/playlistEdit';
+import { transferPluginFiles } from './actions/pluginFiles';
 import { managePlugin } from './actions/pluginManagement';
 import { renderMarkup } from './actions/markup';
 import { markupVersions } from './actions/markupVersions';
@@ -52,6 +53,8 @@ export async function routeTrmnlOperation(
 	if (resource === 'pluginSetting' && operation === 'getPreview') {
 		return [await getPreview.call(this, itemIndex)];
 	}
+	if (resource === 'pluginSetting' && (operation === 'getFiles' || operation === 'importFiles'))
+		return [await transferPluginFiles(this, itemIndex, operation)];
 	const results = await routeJsonOperation.call(this, itemIndex, resource, operation, callback);
 	return results.map((json) => ({ json }));
 }

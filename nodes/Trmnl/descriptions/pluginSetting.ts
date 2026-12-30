@@ -46,6 +46,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Get plugin setting details',
 			},
 			{
+				name: 'Get Files',
+				value: 'getFiles',
+				description: 'Read settings and Liquid files as text by filename',
+				action: 'Get plugin setting files',
+			},
+			{
 				name: 'Get Health & Logs',
 				value: 'getHealthAndLogs',
 				description: 'Get the refresh status and recent logs for a plugin setting',
@@ -80,6 +86,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				value: 'getTimeline',
 				description: 'Inspect check-ins for this plugin setting across devices',
 				action: 'Get a plugin setting timeline',
+			},
+			{
+				name: 'Import Files',
+				value: 'importFiles',
+				description: 'Import settings and Liquid files from a JSON object',
+				action: 'Import plugin setting files',
 			},
 			{
 				name: 'List',
@@ -221,10 +233,45 @@ export const pluginSettingProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['pluginSetting'],
-				operation: ['getTimeline', 'copy', 'update', 'updateFields'],
+				operation: ['getTimeline', 'copy', 'update', 'updateFields', 'getFiles', 'importFiles'],
 			},
 		},
 		description: 'Numeric ID returned by Plugin Setting List',
+	},
+	{
+		displayName: 'Confirm Export',
+		name: 'confirmPluginExport',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: {
+			show: { resource: ['pluginSetting'], operation: ['getFiles'] },
+		},
+		description:
+			'Whether to export files that can contain polling credentials and private data. Protect saved executions and backups.',
+	},
+	{
+		displayName: 'Files (JSON)',
+		name: 'pluginFiles',
+		type: 'string',
+		typeOptions: { password: true },
+		default: '',
+		required: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['importFiles'] } },
+		description:
+			'Use the files object from Get Files or supply a JSON object with settings.yml and optional Liquid files. n8n saves literal inputs in the workflow.',
+	},
+	{
+		displayName: 'Confirm Import',
+		name: 'confirmPluginImport',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: {
+			show: { resource: ['pluginSetting'], operation: ['importFiles'] },
+		},
+		description:
+			'Whether to overwrite plugin settings and supplied markup for each input item. Back up the target first. Use trusted files and turn off Retry On Fail.',
 	},
 	{
 		displayName:
