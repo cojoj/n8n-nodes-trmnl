@@ -197,7 +197,11 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
 	if (context.resource === 'app') {
 		let check = 'List Installations';
-		if (context.operation === 'updateFleetAlerts' || context.operation === 'updateFleetSettings')
+		if (
+			['updateFleetAlerts', 'updateFleetSettings', 'setFleetMaster', 'removeFleetMaster'].includes(
+				context.operation,
+			)
+		)
 			check = 'Get Fleet';
 		if (context.operation === 'addFleetDevice' || context.operation === 'removeFleetDevice')
 			check = 'List Fleet Devices';

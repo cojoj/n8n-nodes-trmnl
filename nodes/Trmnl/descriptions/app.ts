@@ -53,6 +53,18 @@ export const appProperties: INodeProperties[] = [
 				action: 'Remove a fleet device',
 			},
 			{
+				name: 'Remove Fleet Master',
+				value: 'removeFleetMaster',
+				description: 'Remove the current master and keep the mirrors in the fleet',
+				action: 'Remove a fleet master',
+			},
+			{
+				name: 'Set Fleet Master',
+				value: 'setFleetMaster',
+				description: 'Select the device that provides the fleet playlist and settings',
+				action: 'Set a fleet master',
+			},
+			{
 				name: 'Uninstall',
 				value: 'uninstall',
 				description: 'Permanently remove an app installation and its associated data',
@@ -96,6 +108,8 @@ export const appProperties: INodeProperties[] = [
 					'uninstall',
 					'addFleetDevice',
 					'removeFleetDevice',
+					'setFleetMaster',
+					'removeFleetMaster',
 					'getFleet',
 					'listFleetDevices',
 					'updateFleetAlerts',
@@ -112,7 +126,10 @@ export const appProperties: INodeProperties[] = [
 		required: true,
 		default: '',
 		displayOptions: {
-			show: { resource: ['app'], operation: ['addFleetDevice', 'removeFleetDevice'] },
+			show: {
+				resource: ['app'],
+				operation: ['addFleetDevice', 'removeFleetDevice', 'setFleetMaster'],
+			},
 		},
 		description:
 			'Numeric device ID from Device List or List Fleet Devices. A device can belong to only one fleet.',
@@ -126,6 +143,24 @@ export const appProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['app'], operation: ['removeFleetDevice'] } },
 		description:
 			'Whether to remove this device from the fleet. Its last pushed playlist stays on the device.',
+	},
+	{
+		displayName: 'Confirm Master Change',
+		name: 'confirmSetFleetMaster',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['app'], operation: ['setFleetMaster'] } },
+		description: 'Whether to make this device the master. The previous master leaves the fleet.',
+	},
+	{
+		displayName: 'Confirm Master Removal',
+		name: 'confirmRemoveFleetMaster',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['app'], operation: ['removeFleetMaster'] } },
+		description: 'Whether to remove the current master. Pushes stop until a new master is set.',
 	},
 	...fleetSettingsProperties,
 	{

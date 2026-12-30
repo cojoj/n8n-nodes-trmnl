@@ -317,6 +317,8 @@ Use the Account API. Compare the output with separate authenticated reads.
 | MT-101 | App → Update Fleet Alerts | On that empty fleet, keep alerts off and change the threshold. Compare the selected and unchanged fields independently. Restore the settings, follow MT-97 and verify cleanup. |
 | MT-102 | App → Add Fleet Device | Use an empty disposable fleet with no master or alerts after MT-96 backups. Add one unassigned test device and check the returned mirror against List Fleet Devices. Do not push. |
 | MT-103 | App → Remove Fleet Device | Confirm removal of only that mirror. Check an empty member list and unchanged playlists and device settings. Clean up the disposable installation per MT-97. |
+| MT-104 | App → Set Fleet Master | Follow MT-96 and MT-102. Promote only the disposable fleet's sole member. Verify the master ID, zero mirrors, no push and no alert address in the result. |
+| MT-105 | App → Remove Fleet Master | Confirm removal on that installation. Verify a null master, empty member list and unchanged playlists. Clean up the disposable fleet and verify the backup as in MT-97. |
 
 ## Author analytics
 
