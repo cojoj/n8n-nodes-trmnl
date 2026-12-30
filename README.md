@@ -89,6 +89,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Device → List Firmware, Get Firmware and List Flash Firmware                         | None                 |
 | Plugin Catalog → List Categories                                                     | None                 |
 | Platform → Get Framework and Get Server IPs                                          | None                 |
+| Account → Get Profile                                                                | `profile`            |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |

@@ -3,23 +3,14 @@ import { NodeOperationError } from 'n8n-workflow';
 
 // n8n stores the error's node, including literal parameter values, in execution data.
 export function nodeForError(node: INode): INode {
-	if (
-		node.parameters?.themeShare === undefined &&
-		node.parameters?.discoveryCursor === undefined &&
-		node.parameters?.recipeCustomFields === undefined &&
-		node.parameters?.pluginFields === undefined &&
-		node.parameters?.pluginFiles === undefined &&
-		node.parameters?.pluginChanges === undefined
-	)
-		return node;
-	const parameters = { ...node.parameters };
-	delete parameters.themeShare;
-	delete parameters.discoveryCursor;
-	delete parameters.recipeCustomFields;
-	delete parameters.pluginFields;
-	delete parameters.pluginFiles;
-	delete parameters.pluginChanges;
-	return { ...node, parameters };
+	const { resource, operation } = node.parameters ?? {};
+	return {
+		...node,
+		parameters: {
+			...(typeof resource === 'string' && !resource.startsWith('=') ? { resource } : {}),
+			...(typeof operation === 'string' && !operation.startsWith('=') ? { operation } : {}),
+		},
+	};
 }
 
 export function isObject(value: unknown): value is IDataObject {

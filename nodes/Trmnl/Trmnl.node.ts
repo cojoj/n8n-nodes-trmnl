@@ -3,14 +3,13 @@ import type {
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
-	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import { prepareAsyncCallbacks, type AsyncCallback } from './actions/asyncPolling';
 import { trmnlProperties } from './descriptions';
 import { routeTrmnlOperation } from './router';
-import { getTrmnlApiErrorContext } from './transport';
+import { buildTrmnlApiError, getTrmnlApiErrorContext } from './transport';
 import { nodeForError } from './utils';
 
 export class Trmnl implements INodeType {
@@ -80,7 +79,8 @@ export class Trmnl implements INodeType {
 		const returnData: INodeExecutionData[] = [];
 
 		let callbacks: AsyncCallback[] | undefined;
-		if (items.length && this.getNodeParameter('resource', 0) === 'asyncPolling') {
+		// Resource is a fixed selector. Resolve item parameters inside the error boundary.
+		if (items.length && this.getNode().parameters?.resource === 'asyncPolling') {
 			try {
 				callbacks = prepareAsyncCallbacks.call(this, items.length);
 			} catch (error) {
@@ -121,12 +121,12 @@ export class Trmnl implements INodeType {
 					})),
 				);
 			} catch (error) {
+				const apiContext = getTrmnlApiErrorContext(error);
+				const message = error instanceof Error ? error.message : 'Unknown error';
 				if (this.continueOnFail()) {
-					const apiContext = getTrmnlApiErrorContext(error);
-
 					returnData.push({
 						json: {
-							error: error instanceof Error ? error.message : 'Unknown error',
+							error: message,
 							...(apiContext === undefined
 								? {}
 								: {
@@ -148,17 +148,28 @@ export class Trmnl implements INodeType {
 					continue;
 				}
 
+				// n8n returns the original error when passed an instance of the same class.
+				// Rebuild from the safe transport context to preserve retry metadata.
+				if (apiContext) throw buildTrmnlApiError(this, itemIndex, message, apiContext);
+
+				const node = nodeForError(this.getNode());
 				if (error instanceof NodeApiError) {
-					throw new NodeApiError(nodeForError(this.getNode()), error as unknown as JsonObject, {
-						itemIndex,
-					});
+					throw new NodeApiError(
+						node,
+						{ message },
+						{
+							message,
+							httpCode: error.httpCode ?? undefined,
+							itemIndex,
+						},
+					);
 				}
 
-				if (error instanceof NodeOperationError) {
-					throw new NodeOperationError(nodeForError(this.getNode()), error, { itemIndex });
-				}
-
-				throw new NodeOperationError(nodeForError(this.getNode()), error as Error, { itemIndex });
+				throw new NodeOperationError(node, message, {
+					itemIndex,
+					description:
+						error instanceof NodeOperationError ? (error.description ?? undefined) : undefined,
+				});
 			}
 		}
 

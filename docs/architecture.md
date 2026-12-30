@@ -27,6 +27,13 @@ Do not use a credential for a different trust boundary. Private Plugin endpoints
 accept only documented TRMNL URLs and UUID shorthand. Do not put secrets in
 logs, fixtures, screenshots, or errors.
 
+When the action fails, keep only the fixed resource and operation in
+the parameters attached to its error. n8n can return a passed-in error
+unchanged, including its original node. Construct a fresh error from the
+message, item index and any safe transport metadata.
+This affects the error object. n8n can still store the workflow and
+execution inputs separately.
+
 Resolve Account API and Private Plugin credentials once for each item. Pass
 the result to the HTTP helper. Without it, the helper evaluates credential
 expressions against the first item in the batch.
