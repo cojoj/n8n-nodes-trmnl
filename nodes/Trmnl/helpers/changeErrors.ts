@@ -61,6 +61,14 @@ function profileGuidance(phase: NonNullable<TrmnlApiRequestContext['profilePhase
 // A verification failure can follow a successful write. Use the same guidance
 // for missing or malformed responses as for HTTP errors without a known cause.
 export function changeGuidance(context: Context, status?: number) {
+	if (context.mashupPhase) {
+		if (context.mashupPhase === 'before') return 'No mashup change was sent.';
+		if (context.mashupPhase === 'write' && status === 409)
+			return 'Version conflict. Check Mashup Get and review the current positions.';
+		if (rejected(context.mashupPhase, status))
+			return 'TRMNL rejected the mashup change. Leave Retry On Fail off.';
+		return 'The change may have been applied. Check Mashup Get before repeating it. Leave Retry On Fail off.';
+	}
 	if (context.filePhase) return fileGuidance(context.filePhase);
 	if (context.profilePhase) return profileGuidance(context.profilePhase);
 	if (context.pluginPhase) return pluginGuidance(context);
@@ -71,6 +79,12 @@ export function changeGuidance(context: Context, status?: number) {
 
 function advice(context: Context, status: number | undefined, retryAfter: string | undefined) {
 	const denied = status === 401 || status === 403;
+	if (context.mashupPhase) {
+		if (retryAfter) return describeRetryAfter(retryAfter, 'Check the mashup');
+		if (denied) return ' Check read and content access for this account and target.';
+		if (status === 422) return ' Check the mashup settings.';
+		return '';
+	}
 	if (context.profilePhase) {
 		if (retryAfter) return describeRetryAfter(retryAfter, 'Check the profile');
 		if (denied) return ' Check profile access for this Account API key.';

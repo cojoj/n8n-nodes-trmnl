@@ -34,6 +34,7 @@ export type TrmnlApiRequestContext = {
 	playlistCheck?: 'before' | 'after';
 	pluginPhase?: 'before' | 'write' | 'after';
 	profilePhase?: 'before' | 'write' | 'after';
+	mashupPhase?: 'before' | 'write' | 'after';
 	filePhase?: 'export' | 'before' | 'write' | 'after';
 	themePhase?: 'before' | 'write' | 'after';
 	devicePhase?: 'before' | 'write' | 'after';
