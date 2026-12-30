@@ -17,6 +17,10 @@ export function isObject(value: unknown): value is IDataObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function count(value: unknown): value is number {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function accepted(value: unknown): value is IDataObject {
 	return (
 		isObject(value) &&

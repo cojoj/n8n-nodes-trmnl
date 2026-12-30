@@ -1,12 +1,8 @@
 import type { IDataObject } from 'n8n-workflow';
 
-import { accepted } from '../utils';
+import { accepted, count } from '../utils';
 import { isCalendarDate, isTimestamp } from './diagnostics';
 import { nonEmpty } from './discovery';
-
-function count(value: unknown): value is number {
-	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
 
 const states = ['healthy', 'degraded', 'erroring'];
 

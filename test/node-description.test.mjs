@@ -25,6 +25,7 @@ describe('TRMNL node description', () => {
 			'Plugin Catalog',
 			'Plugin Setting',
 			'Recipe',
+			'Room Booking',
 			'Private Plugin',
 			'Saved Playlist',
 		]) {
@@ -54,6 +55,7 @@ describe('TRMNL node description', () => {
 					'pluginCatalog',
 					'pluginSetting',
 					'recipe',
+					'roomBooking',
 					'savedPlaylist',
 					'userTheme',
 				],

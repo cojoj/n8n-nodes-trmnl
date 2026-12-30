@@ -1,12 +1,8 @@
 import type { IDataObject } from 'n8n-workflow';
 
-import { accepted, isObject } from '../utils';
+import { accepted, count, isObject } from '../utils';
 import { isTimestamp } from './diagnostics';
 import { nonEmpty } from './discovery';
-
-function count(n: unknown): n is number {
-	return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
-}
 
 export function fleetMember(row: unknown) {
 	if (!accepted(row)) return;

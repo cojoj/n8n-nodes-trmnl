@@ -10,6 +10,7 @@ import { playlistItemProperties } from './playlistItem';
 import { pluginManagementProperties } from './pluginManagement';
 import { pluginSettingProperties } from './pluginSetting';
 import { privatePluginFields, privatePluginOperation } from './privatePlugin';
+import { roomBookingProperties } from './roomBooking';
 import { savedPlaylistProperties } from './savedPlaylist';
 import { userThemeProperties } from './userTheme';
 
@@ -46,6 +47,7 @@ const resourceProperty: INodeProperties = {
 			value: 'privatePlugin',
 		},
 		{ name: 'Recipe', value: 'recipe' },
+		{ name: 'Room Booking', value: 'roomBooking' },
 		{ name: 'Saved Playlist', value: 'savedPlaylist' },
 		{ name: 'User Theme', value: 'userTheme' },
 	],
@@ -110,6 +112,7 @@ export const trmnlProperties: INodeProperties[] = [
 	...playlistItemProperties,
 	...pluginSettingProperties,
 	...pluginManagementProperties,
+	...roomBookingProperties,
 	...savedPlaylistProperties,
 	...userThemeProperties,
 	{
