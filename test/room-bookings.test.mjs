@@ -53,6 +53,28 @@ function setup(operation, httpResponse, options = {}) {
 	return { context, requests, run: async () => (await new Trmnl().execute.call(context))[0] };
 }
 describe('Room Booking calendar and booking reads', () => {
+	it('validates the target before evaluating a window and keeps expression failures private', async () => {
+		for (const id of ['../', calendarId]) {
+			const t = setup('listBookings', ok([]), {
+				parameters: { ...params('listBookings'), bookingCalendarId: id },
+			});
+			const get = t.context.getNodeParameter;
+			let evaluated = false;
+			t.context.getNodeParameter = (key, ...args) => {
+				if (key === 'bookingWindow') {
+					evaluated = true;
+					throw new Error('private');
+				}
+				return get(key, ...args);
+			};
+			await assert.rejects(
+				t.run,
+				(e) => e instanceof NodeOperationError && !JSON.stringify(e).includes('private'),
+			);
+			assert.equal(evaluated, id === calendarId);
+			assert.equal(t.requests.length, 0);
+		}
+	});
 	it('distinguishes sub-millisecond windows across offsets', async () => {
 		const from = '2026-03-04T10:00:00.123111+02:00';
 		const to = '2026-03-04T08:00:00.123112Z';

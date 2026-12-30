@@ -236,6 +236,8 @@ and distinguish an unchanged recipient from an explicit null for the
 account owner. Check the returned fleet ID and requested changes before
 acknowledging the write. Omit recipient addresses from write results.
 
+Keep calendar and collection target validation in `actions/bookingTarget.ts`.
+Keep logo and settings inputs in `descriptions/bookingSettings.ts`.
 Room Booking uses the shared installation UUID validator. Keep paths fixed
 under `/api/apps/room_booking/{id}` and match the summary ID to the request.
 Select output fields at every level to exclude payment URLs, subscription
