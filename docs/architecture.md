@@ -34,6 +34,12 @@ message, item index and any safe transport metadata.
 This affects the error object. n8n can still store the workflow and
 execution inputs separately.
 
+The transport extracts HTTP status and validated retry information.
+`helpers/changeErrors.ts` uses that information and the request phase to
+build guidance for file, profile, plugin, theme and device changes. Keep
+the raw error and response body out of this helper. A failed verification
+read cannot establish that the write failed.
+
 Resolve Account API and Private Plugin credentials once for each item. Pass
 the result to the HTTP helper. Without it, the helper evaluates credential
 expressions against the first item in the batch.
