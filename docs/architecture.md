@@ -17,7 +17,7 @@ The package uses different credentials:
 
 - **TRMNL Private Plugin API** identifies one documented Private Plugin Webhook
   endpoint by full URL or Plugin Setting UUID.
-- **TRMNL Account API** stores the bearer key for Markup Render, Device,
+- **TRMNL Account API** stores the bearer key for App, Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe and Plugin Setting operations.
   Node v1.3 requires the key for Render. Earlier versions use it only if the user selects Account API.
 - **TRMNL Polling Header Auth API** authenticates inbound requests to the TRMNL
@@ -179,6 +179,10 @@ search. Omit input cursors from saved error nodes. Check the requested ID
 or keyname on a detail read. Treat recipe markup as data. Return only the
 requested sizes that TRMNL supplies. Do not evaluate Liquid or install a
 recipe.
+
+App lists use the Account API. Keep the catalog key separate from
+the installation UUID. Check every row before returning any items.
+Return only documented fields. An empty installation list is valid.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.

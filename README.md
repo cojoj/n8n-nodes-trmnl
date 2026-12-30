@@ -40,6 +40,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | Node | Resource | Operations |
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
+| TRMNL | App | List, List Installations |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
@@ -63,7 +64,7 @@ examine the possible side effects. Leave it off for **Start Refresh** and
 - **TRMNL Private Plugin API** stores a saved Private Plugin Webhook URL or its
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
-  A developer license is required. Use this key for Markup Render, Device,
+  A developer license is required. Use this key for App, Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
   compatible Plugin Setting operations. Platform and firmware lookups,
   List Models, List Palettes and List Categories are public. Use Private Plugin
@@ -110,6 +111,18 @@ If the key is an expression, n8n evaluates it separately for each input item.
 they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
+
+## Find apps and installations
+
+Use the **TRMNL Account API** for both operations.
+
+- **App → List** returns one item per available app. Use `app_key` to
+  identify the app and `installed` to check its status on your account.
+- **App → List Installations** returns one item per active installation.
+  The `id` is the installation UUID. The `summary` can be null. If you have
+  no installations, the operation returns no items.
+
+Both operations read account data. They do not install or remove apps.
 
 ## Check the TRMNL platform
 
