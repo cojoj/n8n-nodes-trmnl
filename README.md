@@ -902,6 +902,12 @@ restrictions.
 **Clear Schedule** removes all windows, dates and priority. A blank
 replacement fails before the request. Clearing does not unhide an item.
 
+### Set Visibility
+
+Use one positive integer or a string of decimal digits for **Playlist Item ID**.
+Earlier versions accepted a one-element array. If an expression returns
+an array, select the intended ID or use **Set Visibility in Bulk**.
+
 ### Set Visibility in Bulk
 
 Supply one device ID, a JSON array of unique numeric playlist item IDs

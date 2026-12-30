@@ -40,6 +40,54 @@ const run = (parameters, data, options = {}) =>
 	executeWith({ typeVersion: 1.3, parameters, httpResponse: { data }, ...options });
 
 describe('Playlist scheduling', () => {
+	it('rejects array targets from saved Set Visibility expressions before HTTP', async () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const saved = reloadNode({
+				typeVersion,
+				parameters: {
+					...target,
+					operation: 'setVisibility',
+					playlistItemId: '={{ $json.id }}',
+					visible: false,
+				},
+			});
+			assert.equal(saved.parameters.playlistItemId, '={{ $json.id }}');
+			for (const playlistItemId of [[301], ['301'], [[301]]]) {
+				const { context, requests } = createExecuteContext({
+					...saved,
+					parametersByItem: [{ ...saved.parameters, playlistItemId }],
+				});
+				await assert.rejects(
+					new Trmnl().execute.call(context),
+					/Playlist Item ID must be a positive integer/,
+				);
+				assert.equal(requests.length, 0);
+			}
+		}
+	});
+
+	it('updates only scalar visibility targets when continuing after an invalid item', async () => {
+		const parameters = { ...target, operation: 'setVisibility', visible: true };
+		const { requests, result } = await executeWith({
+			parameters,
+			parametersByItem: [301, [302], ' 00303 '].map((playlistItemId) => ({
+				...parameters,
+				playlistItemId,
+			})),
+			inputItems: [{ json: {} }, { json: {} }, { json: {} }],
+			continueOnFail: true,
+		});
+		assert.deepEqual(
+			requests.map(({ options }) => options.url),
+			['https://trmnl.com/api/playlists/items/301', 'https://trmnl.com/api/playlists/items/303'],
+		);
+		assert.deepEqual(
+			result[0].map((row) => row.pairedItem.item),
+			[0, 1, 2],
+		);
+		assert.deepEqual(result[0][1].json, { error: 'Playlist Item ID must be a positive integer.' });
+	});
+
 	it('keeps saved controls and discards inactive fields after reload', () => {
 		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
 			const saved = reloadNode({
