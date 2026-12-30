@@ -353,6 +353,11 @@ block retries. Require a string at `transform_js` before the write, an
 empty HTTP 204 and an explicit null at the same size after the write.
 Keep the script and shared markup out of results and errors.
 
+Featured image changes use separate fixed confirmations, a numeric
+setting ID and one request without a body. Accept only HTTP 202 with
+`generating` for generation and an empty HTTP 204 for removal. A job
+can already be in progress. Do not promise completion or a new job.
+
 Plugin Setting file transfers use the Account API. Require a saved
 confirmation for each direction. Exports can contain private polling
 data. Keep source text out of import results and saved errors. Read ZIPs

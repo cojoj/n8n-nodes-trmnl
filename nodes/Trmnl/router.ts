@@ -3,6 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { getProfile } from './actions/account';
 import { changeAppInstallation, listApps } from './actions/app';
+import { changeFeaturedImage } from './actions/featuredImage';
 import { changeBookingLogo } from './actions/bookingLogo';
 import { readBookingEvents } from './actions/bookingEvents';
 import { changeBookingCalendar } from './actions/bookingCalendar';
@@ -195,6 +196,12 @@ async function routeJsonOperation(
 
 	if (resource === 'pluginSetting' && operation === 'removeTransform')
 		return [await removeTransform(this, itemIndex)];
+
+	if (
+		resource === 'pluginSetting' &&
+		(operation === 'generateFeaturedImage' || operation === 'removeFeaturedImage')
+	)
+		return [await changeFeaturedImage(this, itemIndex, operation)];
 
 	if (resource === 'pluginCatalog' || resource === 'recipe')
 		return await discovery(this, itemIndex, resource, operation);
