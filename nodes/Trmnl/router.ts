@@ -53,7 +53,13 @@ export async function routeTrmnlOperation(
 	if (resource === 'pluginSetting' && operation === 'getPreview') {
 		return [await getPreview.call(this, itemIndex)];
 	}
-	if (resource === 'pluginSetting' && (operation === 'getFiles' || operation === 'importFiles'))
+	if (
+		resource === 'pluginSetting' &&
+		(operation === 'downloadArchive' ||
+			operation === 'getFiles' ||
+			operation === 'importFiles' ||
+			operation === 'uploadArchive')
+	)
 		return [await transferPluginFiles(this, itemIndex, operation)];
 	const results = await routeJsonOperation.call(this, itemIndex, resource, operation, callback);
 	return results.map((json) => ({ json }));

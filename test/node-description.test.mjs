@@ -132,6 +132,7 @@ describe('TRMNL node description', () => {
 			[
 				'clearState',
 				'copy',
+				'downloadArchive',
 				'enableDebugLogs',
 				'getData',
 				'getDetails',
@@ -153,6 +154,7 @@ describe('TRMNL node description', () => {
 				'update',
 				'updateData',
 				'updateFields',
+				'uploadArchive',
 				'writeMarkup',
 			],
 		);

@@ -1,19 +1,4 @@
-// PNG checksums cover the chunk type and payload. The n8n Cloud import list
-// excludes node:zlib, so use the PNG specification's CRC-32 table algorithm.
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
-	for (let bit = 0; bit < 8; bit++) {
-		value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
-	}
-	return value;
-});
-
-function validChecksum(image: Buffer, start: number, end: number): boolean {
-	let crc = 0xffffffff;
-	for (let pos = start; pos < end; pos++) {
-		crc = (crc >>> 8) ^ crcTable[(crc ^ image[pos]) & 0xff];
-	}
-	return ~crc >>> 0 === image.readUInt32BE(end);
-}
+import { crc32 } from './crc32';
 
 // Validate the container without inflating the pixel data in the workflow.
 export function decodePreviewPng(value: unknown): Buffer | undefined {
@@ -25,7 +10,11 @@ export function decodePreviewPng(value: unknown): Buffer | undefined {
 	for (let offset = 8; offset + 12 <= image.length;) {
 		const length = image.readUInt32BE(offset);
 		const end = offset + 8 + length;
-		if (end + 4 > image.length || !validChecksum(image, offset + 4, end)) return;
+		if (
+			end + 4 > image.length ||
+			crc32(image.subarray(offset + 4, end)) !== image.readUInt32BE(end)
+		)
+			return;
 		const type = image.toString('latin1', offset + 4, offset + 8);
 		if (offset === 8) {
 			if (type !== 'IHDR' || length !== 13 || !image.readUInt32BE(16) || !image.readUInt32BE(20))

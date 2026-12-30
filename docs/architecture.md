@@ -243,7 +243,10 @@ in the result or in errors. Do not replay a failed verification.
 
 Plugin Setting file transfers use the Account API. Require a saved
 confirmation for each direction. Exports can contain private polling
-data. Keep source text out of import results and saved errors.
+data. Keep source text out of import results and saved errors. Read ZIPs
+in memory. Check entry names, local and central headers, size limits,
+checksums and UTF-8. Accept stored and deflated entries, including
+TRMNL's ZIP64 size fields. Do not extract files to disk.
 
 Before import, verify account ownership, upload permission and the
 total size of the new and retained files.
