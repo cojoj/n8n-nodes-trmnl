@@ -52,7 +52,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, Get Connect URL, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, Get Connect URL, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, Remove Calendar Screen, Remove Collection Screen, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Delete, Reset Credentials and Delete, Get Files, Import Files, Download Archive, Upload Archive, Upload Image, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, Remove Transform, Generate Featured Image, Remove Featured Image, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -97,6 +97,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Room Booking → Update Settings and logo changes                                      | `apps`               |
 | Room Booking → Create Calendar, Refetch Calendar, Update Calendar                    | `apps`               |
 | Room Booking → Create Collection, Update Collection                                  | `apps`               |
+| Room Booking → Remove Calendar Screen, Remove Collection Screen                      | `read`, `apps`       |
 | Room Booking → Delete Calendar, Delete Collection                                    | `delete`             |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
@@ -343,6 +344,19 @@ calendar or collection produces no items.
 screen. Anyone with the link can see the screen until the URL expires
 (normally after 15 minutes). Leave this option off to keep the link
 out of execution data.
+
+### Stop showing a room screen
+
+Use **Remove Calendar Screen** or **Remove Collection Screen** with
+the corresponding ID. Choose **Device** and enter its numeric ID to
+remove that screen from one playlist. Choose **Browser Display** to
+disable the browser link instead. The calendar or collection stays installed.
+
+Confirm the removal and turn off **Retry On Fail**. Each input item
+checks the assignment, sends one removal request even if already detached,
+and verifies the result. Output includes `id`, `device_id` (a number or
+`url`) and `was_assigned` observed before removal. Browser links stay
+private. If verification fails, check Room Booking before trying again.
 
 ### Change Room Booking preferences
 

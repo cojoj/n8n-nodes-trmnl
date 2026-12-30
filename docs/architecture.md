@@ -291,6 +291,10 @@ precision and offsets. Check each event and omit titles at every level
 unless the user enables the fixed title option.
 Keep pending room screens as null. Select screen fields explicitly. Include
 the signed HTTPS URL only with fixed consent and never fetch it in the node.
+Screen removals use the same credential for both list checks and one DELETE.
+Match a unique calendar or collection. Check device membership by numeric
+ID and browser removal by explicit null in `url_display_url`. Keep that
+field out of results. An empty 204 alone cannot establish the final state.
 Room Booking settings updates require a fixed confirmation. Reject empty
 patches and automatic retries. Preserve false values and send null only
 for explicit resets. Compare the returned settings with every sent field.

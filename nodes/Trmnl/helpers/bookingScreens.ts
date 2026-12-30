@@ -7,7 +7,7 @@ function id(value: unknown): value is number {
 	return count(value) && value > 0;
 }
 
-function imageUrl(value: unknown): value is string {
+export function screenUrl(value: unknown): value is string {
 	if (typeof value !== 'string' || !/^https:\/\/[^/]/.test(value) || /[\s\\]/.test(value))
 		return false;
 	try {
@@ -27,7 +27,7 @@ function parseScreen(data: unknown, include: boolean) {
 		(plugin_setting_id !== null && !id(plugin_setting_id)) ||
 		(mashup_id !== null && !id(mashup_id)) ||
 		(rendered_at !== null && !isTimestamp(rendered_at)) ||
-		(include && !imageUrl(image_url))
+		(include && !screenUrl(image_url))
 	)
 		return;
 	return {

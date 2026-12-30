@@ -1,5 +1,6 @@
 import type { IDataObject } from 'n8n-workflow';
 import { accepted, count } from '../utils';
+import { screenUrl } from './bookingScreens';
 import { isTimestamp } from './diagnostics';
 import { nonEmpty } from './discovery';
 
@@ -137,6 +138,30 @@ export const collectionTypes = [
 
 export function bookingCollections(data: unknown) {
 	return list(data, bookingCollection);
+}
+
+// Keep browser display URLs out of both the operation result and normal list output.
+export function screenAssigned(
+	data: unknown,
+	target: 'calendar' | 'collection',
+	id: string,
+	device: number | 'url',
+) {
+	const assignments = list(data, (row) => {
+		if (target === 'calendar' ? !calendarId(row.id) : !count(row.id) || !row.id) return;
+		const ids: unknown = row.bound_device_ids;
+		if (
+			!Array.isArray(ids) ||
+			!ids.every((v) => count(v) && v > 0) ||
+			new Set(ids).size !== ids.length
+		)
+			return;
+		const url = row.url_display_url;
+		if (device === 'url' && url !== null && !screenUrl(url)) return;
+		return { id: row.id, assigned: device === 'url' ? url !== null : ids.includes(device) };
+	});
+	const match = assignments?.find((row) => String(row.id) === id);
+	return typeof match?.assigned === 'boolean' ? match.assigned : undefined;
 }
 
 export function bookingCollection(row: IDataObject) {

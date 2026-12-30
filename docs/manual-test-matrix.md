@@ -373,6 +373,22 @@ Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the
 billable count stays at zero before cleanup.
 
+### MT-144 · Room Booking → Remove calendar and collection screens
+
+1. Back up both device playlists, schedules, settings and app state. Use
+   an isolated Room Booking installation, test calendar and test collection.
+   Check billing and assignments before testing. Avoid activating paid screens.
+2. Try each removal with confirmation off, then with Retry On Fail on.
+   Expect no request. Try a Device ID of `url` in Device mode and expect
+   the same refusal.
+3. Confirm each removal with retries off for an already detached device
+   and again for Browser Display. Expect success, the correct IDs and
+   `was_assigned: false`. Check the lists and screens independently.
+   On a dedicated preassigned test fixture, expect `was_assigned: true`
+   and verify all other assignments remain. Check that no links appear.
+4. Remove disposable resources. Recheck billing, installations, playlists
+   and schedules against both backups.
+
 ## Author analytics
 
 Use the Account API. Do not copy search text or account statistics into test logs.

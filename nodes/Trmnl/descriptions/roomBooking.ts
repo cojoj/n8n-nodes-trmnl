@@ -109,6 +109,18 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'Refetch a room booking calendar',
 			},
 			{
+				name: 'Remove Calendar Screen',
+				value: 'removeCalendarScreen',
+				description: 'Stop showing one calendar on a device or browser display',
+				action: 'Remove a room booking calendar screen',
+			},
+			{
+				name: 'Remove Collection Screen',
+				value: 'removeCollectionScreen',
+				description: 'Stop showing one collection on a device or browser display',
+				action: 'Remove a room booking collection screen',
+			},
+			{
 				name: 'Remove Color Logo',
 				value: 'removeColorLogo',
 				description: 'Remove the logo override for color screens',
@@ -190,6 +202,7 @@ export const roomBookingProperties: INodeProperties[] = [
 					'getCalendar',
 					'listBookings',
 					'listCalendarScreens',
+					'removeCalendarScreen',
 					'deleteCalendar',
 					'refetchCalendar',
 					'updateCalendar',
@@ -207,10 +220,67 @@ export const roomBookingProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['roomBooking'],
-				operation: ['listCollectionScreens', 'updateCollection', 'deleteCollection'],
+				operation: [
+					'listCollectionScreens',
+					'removeCollectionScreen',
+					'updateCollection',
+					'deleteCollection',
+				],
 			},
 		},
 		description: 'Numeric ID from List Collections',
+	},
+	{
+		displayName: 'Screen Target',
+		name: 'bookingScreenTarget',
+		type: 'options',
+		noDataExpression: true,
+		default: 'device',
+		options: [
+			{ name: 'Device', value: 'device' },
+			{ name: 'Browser Display', value: 'url' },
+		],
+		displayOptions: {
+			show: {
+				resource: ['roomBooking'],
+				operation: ['removeCalendarScreen', 'removeCollectionScreen'],
+			},
+		},
+	},
+	{
+		displayName: 'Device ID',
+		name: 'bookingDeviceId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['roomBooking'],
+				operation: ['removeCalendarScreen', 'removeCollectionScreen'],
+				bookingScreenTarget: ['device'],
+			},
+		},
+		description: 'Numeric device ID from List Calendar Screens or List Collection Screens',
+	},
+	{
+		displayName: 'Confirm Calendar Screen Removal',
+		name: 'confirmRemoveCalendarScreen',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['removeCalendarScreen'] } },
+		description:
+			'Whether to remove this calendar from the selected device playlist or disable its browser display',
+	},
+	{
+		displayName: 'Confirm Collection Screen Removal',
+		name: 'confirmRemoveCollectionScreen',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['removeCollectionScreen'] } },
+		description:
+			'Whether to remove this collection from the selected device playlist or disable its browser display',
 	},
 	{
 		displayName: 'Include Screen URL',
