@@ -122,32 +122,36 @@ export function bookingCalendars(data: unknown) {
 	return list(data, bookingCalendar);
 }
 
+export const collectionTypes = [
+	'any',
+	'rooms',
+	'spaces',
+	'desks',
+	'desk_pools',
+	'parking_spaces',
+	'vehicles',
+	'equipment',
+	'people',
+	'other',
+];
+
 export function bookingCollections(data: unknown) {
-	return list(data, (row) => {
-		const fields = display(row);
-		const { id, collection_type, display_layout, resource_ids } = row;
-		if (
-			!fields ||
-			!count(id) ||
-			!id ||
-			!nonEmpty(collection_type) ||
-			![
-				'any',
-				'rooms',
-				'spaces',
-				'desks',
-				'desk_pools',
-				'parking_spaces',
-				'vehicles',
-				'equipment',
-				'people',
-				'other',
-			].includes(collection_type) ||
-			(display_layout !== 'list' && display_layout !== 'grid') ||
-			!Array.isArray(resource_ids) ||
-			!resource_ids.every(calendarId)
-		)
-			return;
-		return { ...fields, id, collection_type, display_layout, resource_ids };
-	});
+	return list(data, bookingCollection);
+}
+
+export function bookingCollection(row: IDataObject) {
+	const fields = display(row);
+	const { id, collection_type, display_layout, resource_ids } = row;
+	if (
+		!fields ||
+		!count(id) ||
+		!id ||
+		!nonEmpty(collection_type) ||
+		!collectionTypes.includes(collection_type) ||
+		(display_layout !== 'list' && display_layout !== 'grid') ||
+		!Array.isArray(resource_ids) ||
+		!resource_ids.every(calendarId)
+	)
+		return;
+	return { ...fields, id, collection_type, display_layout, resource_ids };
 }

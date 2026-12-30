@@ -6,6 +6,7 @@ import { changeAppInstallation, listApps } from './actions/app';
 import { changeBookingLogo } from './actions/bookingLogo';
 import { readBookingEvents } from './actions/bookingEvents';
 import { changeBookingCalendar } from './actions/bookingCalendar';
+import { changeBookingCollection } from './actions/bookingCollection';
 import { listBookingScreens } from './actions/bookingScreens';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { readAuthor } from './actions/author';
@@ -118,6 +119,13 @@ async function routeJsonOperation(
 			operation === 'refetchCalendar')
 	)
 		return [await changeBookingCalendar(this, itemIndex, operation)];
+	if (
+		resource === 'roomBooking' &&
+		(operation === 'createCollection' ||
+			operation === 'updateCollection' ||
+			operation === 'deleteCollection')
+	)
+		return [await changeBookingCollection(this, itemIndex, operation)];
 	if (
 		resource === 'roomBooking' &&
 		(operation === 'listCalendarScreens' || operation === 'listCollectionScreens')

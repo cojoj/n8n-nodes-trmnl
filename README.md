@@ -51,7 +51,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -95,7 +95,8 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | App → Uninstall                                                                      | `delete`             |
 | Room Booking → Update Settings and logo changes                                      | `apps`               |
 | Room Booking → Create Calendar, Refetch Calendar, Update Calendar                    | `apps`               |
-| Room Booking → Delete Calendar                                                       | `delete`             |
+| Room Booking → Create Collection, Update Collection                                  | `apps`               |
+| Room Booking → Delete Calendar, Delete Collection                                    | `delete`             |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
@@ -287,6 +288,23 @@ After an interrupted request, check **List Calendars** before retrying.
 - **Delete Calendar** removes an iCal calendar from TRMNL and every
   assigned device. It leaves the source feed intact. Manage Google and
   Microsoft selections in TRMNL.
+
+### Manage calendar collections
+
+Use **Create Collection** to group calendars. Under **Collection Fields**,
+add **Name** and **Calendar IDs**. Enter the complete IDs from **List
+Calendars**, separated by commas, for example `ical:12, google:3`.
+
+Use the numeric ID from **List Collections** for changes and deletions.
+
+- **Update Collection** changes only selected fields. **Calendar IDs**
+  replaces the entire membership. Omit it to keep all members. Changing
+  membership on a screen can change billing. Check **Get Billing**.
+- **Delete Collection** removes the group from all devices. The calendars
+  remain installed.
+
+Each action requires confirmation. Leave **Retry On Fail** off. Check
+**List Collections** after an interrupted request before repeating it.
 
 ### Check room screens
 
