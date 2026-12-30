@@ -45,6 +45,8 @@ const deletion = {
 	confirmPluginDeletion: true,
 };
 const deleted = { statusCode: 204, body: '' };
+const transform = { ...copy, operation: 'removeTransform', confirmRemoveTransform: true };
+const script = (markup) => ok({ size: 'transform_js', markup });
 const after = ok([existing, created]);
 const installed = ok({ plugin_setting: created, install_method: source.install_method });
 const placed = { id: 37, device_id: 45, plugin_setting_id: 17 };
@@ -84,6 +86,7 @@ describe('Plugin management', () => {
 				place,
 				copy,
 				deletion,
+				transform,
 				update,
 				{ ...fields, pluginFields: '{"line":"A"}' },
 			]) {
@@ -628,6 +631,141 @@ describe('Plugin management', () => {
 		assert.deepEqual(
 			calls.map((c) => c.key),
 			['first', 'first', 'second', 'second', 'second'],
+		);
+	});
+});
+
+describe('Plugin transform removal', () => {
+	it('requires its own fixed confirmation and a safe numeric ID before authentication', async () => {
+		const p = new Trmnl().description.properties.find((p) => p.name === 'confirmRemoveTransform');
+		assert.equal(p.default, false);
+		assert.equal(p.noDataExpression, true);
+		for (const values of [
+			...[false, undefined, 'true', 1, '={{true}}'].map((confirmRemoveTransform) => ({
+				confirmRemoveTransform,
+			})),
+			...['12/transform', '1.2', 'abc', 0, null, {}, -1].map((pluginSettingId) => ({
+				pluginSettingId,
+			})),
+		]) {
+			const { run, reads, calls } = setup({ ...transform, confirmPluginDeletion: true, ...values });
+			assert.ok((await run())[0].json.error);
+			assert.deepEqual([reads, calls], [[], []]);
+		}
+		const retry = setup(transform);
+		retry.context.getNode().retryOnFail = true;
+		assert.match((await retry.run())[0].json.error, /Retry On Fail/);
+		assert.equal(retry.calls.length, 0);
+	});
+	it('keeps script values and failed ID expressions out of saved errors', async () => {
+		const { context, run, calls } = setup({ ...transform, pluginSettingMarkup: redacted }, [], {
+			continueOnFail: false,
+		});
+		const get = context.getNodeParameter;
+		context.getNodeParameter = (key, ...args) => {
+			if (key === 'pluginSettingId') throw new Error(redacted);
+			return get(key, ...args);
+		};
+		await assert.rejects(run, (e) => {
+			assert.ok(e instanceof NodeOperationError);
+			assert.equal(JSON.stringify({ ...e }).includes(redacted), false);
+			return true;
+		});
+		assert.equal(calls.length, 0);
+	});
+	it('checks the exact markup size before and after a single empty deletion', async () => {
+		const { run, calls, reads } = setup(transform, [script(redacted), deleted, script(null)], {
+			continueOnFail: false,
+		});
+		assert.deepEqual(await run(), [
+			{ json: { operation: 'removeTransform', success: true, id: 12 }, pairedItem: { item: 0 } },
+		]);
+		assert.deepEqual(reads, [['trmnlAccountApi', 0]]);
+		const markup = settings + '/12/markup/transform_js';
+		assert.deepEqual(
+			calls.map((c) => [c.method, c.url]),
+			[
+				['GET', markup],
+				['DELETE', settings + '/12/transform'],
+				['GET', markup],
+			],
+		);
+		for (const c of calls) {
+			assert.equal(c.body, undefined);
+			assert.equal(c.disableFollowRedirect, true);
+			assert.equal(c.returnFullResponse, true);
+			assert.equal(c.ignoreHttpStatusErrors, true);
+			assert.equal(c.auth, 'trmnlAccountApi');
+		}
+	});
+	it('stops on an absent script or an invalid read without deleting anything', async () => {
+		for (const r of [
+			script(null),
+			script(0),
+			script({}),
+			ok({ size: 'markup_full', markup: redacted }),
+			ok({ size: 'transform_js' }),
+			{ statusCode: 403 },
+			new Error(redacted),
+		]) {
+			const { run, calls } = setup(transform, [r]);
+			const [result] = await run();
+			assert.ok(result.json.error);
+			assert.equal(JSON.stringify(result).includes(redacted), false);
+			assert.deepEqual(
+				calls.map((c) => c.method),
+				['GET'],
+			);
+		}
+	});
+	it('requires an empty 204 followed by explicit null and omits the script from errors', async () => {
+		for (const rest of [
+			[ok({})],
+			[{ ...deleted, body: redacted }],
+			[{ statusCode: 422, body: { error: redacted } }],
+			[new Error(redacted)],
+			[deleted, script(redacted)],
+			[deleted, script('')],
+			[deleted, ok({ size: 'transform_js' })],
+			[deleted, ok({ size: 'markup_full', markup: null })],
+			[deleted, { statusCode: 503 }],
+		]) {
+			const { run, calls } = setup(
+				{ ...transform, pluginSettingMarkup: redacted },
+				[script(redacted), ...rest],
+				{ continueOnFail: false },
+			);
+			await assert.rejects(run, (e) => {
+				assert.ok(e instanceof NodeApiError);
+				assert.match(e.message, /transform may have been removed/);
+				assert.equal(JSON.stringify({ ...e }).includes(redacted), false);
+				return true;
+			});
+			assert.equal(calls.filter((c) => c.method === 'DELETE').length, 1);
+		}
+	});
+	it('isolates failed verification and a second account with no script', async () => {
+		const { run, calls } = setup(
+			transform,
+			[
+				script(redacted),
+				deleted,
+				{ statusCode: 429, headers: { 'retry-after': '22' } },
+				script(null),
+			],
+			{
+				inputItems: [{ json: {} }, { json: {} }],
+				credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+			},
+		);
+		const [first, second] = await run();
+		assert.equal(first.pairedItem.item, 0);
+		assert.equal(first.json.retryAfter, '22');
+		assert.equal(second.pairedItem.item, 1);
+		assert.match(second.json.error, /no JavaScript transform/);
+		assert.deepEqual(
+			calls.map((c) => c.key),
+			['first', 'first', 'first', 'second'],
 		);
 	});
 });

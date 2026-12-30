@@ -32,6 +32,7 @@ import { getPlatform } from './actions/platform';
 import { editPlaylist } from './actions/playlistEdit';
 import { transferPluginFiles } from './actions/pluginFiles';
 import { managePlugin } from './actions/pluginManagement';
+import { removeTransform } from './actions/pluginTransform';
 import { renderMarkup } from './actions/markup';
 import { markupVersions } from './actions/markupVersions';
 import {
@@ -191,6 +192,9 @@ async function routeJsonOperation(
 				operation === 'updateFields'))
 	)
 		return [await managePlugin(this, itemIndex, resource, operation)];
+
+	if (resource === 'pluginSetting' && operation === 'removeTransform')
+		return [await removeTransform(this, itemIndex)];
 
 	if (resource === 'pluginCatalog' || resource === 'recipe')
 		return await discovery(this, itemIndex, resource, operation);

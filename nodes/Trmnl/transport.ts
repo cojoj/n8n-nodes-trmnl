@@ -361,6 +361,8 @@ function pluginGuidance({
 	operation,
 }: Pick<TrmnlApiRequestContext, 'pluginPhase' | 'operation'>) {
 	if (pluginPhase === 'before') return 'No plugin change was sent.';
+	if (operation === 'removeTransform')
+		return 'The transform may have been removed. Check the script in TRMNL before repeating it. Leave Retry On Fail off.';
 	return operation === 'delete'
 		? 'The plugin may have been deleted. Check Plugin Setting List and affected playlists before repeating it. Leave Retry On Fail off.'
 		: 'The plugin change may have been applied. Check Plugin Setting List and Get Details before repeating it. Leave Retry On Fail off.';
@@ -432,7 +434,11 @@ function getApiErrorMessage(
 				context.operation === 'delete'
 					? ' Check read and delete access for this account and target.'
 					: ' Check read and content access for this account and target.';
-		if (statusCode === 422) advice = ' Check the selected plugin and field values.';
+		if (statusCode === 422)
+			advice =
+				context.operation === 'removeTransform'
+					? ' Check that the private plugin can be saved.'
+					: ' Check the selected plugin and field values.';
 		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the plugin');
 		return (
 			'TRMNL request failed while ' +
