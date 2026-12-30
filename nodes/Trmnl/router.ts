@@ -76,7 +76,13 @@ async function routeJsonOperation(
 	operation: string,
 	callback?: AsyncCallback,
 ): Promise<IDataObject[]> {
-	if (resource === 'author' && (operation === 'getAnalytics' || operation === 'listSearchInsights'))
+	if (
+		resource === 'author' &&
+		(operation === 'getAnalytics' ||
+			operation === 'listSearchInsights' ||
+			operation === 'getUninstallFeedback' ||
+			operation === 'listPluginErrors')
+	)
 		return readAuthor(this, itemIndex, operation);
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
 		return listApps(this, itemIndex, operation);

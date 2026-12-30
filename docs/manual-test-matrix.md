@@ -319,6 +319,8 @@ Use the Account API. Do not copy search text or account statistics into test log
 | --- | --- | --- |
 | MT-89 | Author → Get Analytics | Compare totals, plugins, health and daily counts with `/api/analytics`. Keep null percentages. |
 | MT-90 | Author → List Search Insights | Compare each term and demand band with `/api/search_insights` in order. |
+| MT-91 | Author → List Plugin Errors | Compare groups with `/api/analytics/errors`. Include hidden groups. Check that `message` requires Include Error Messages. |
+| MT-92 | Author → Get Uninstall Feedback | Compare totals, reasons and comment metadata with `/api/analytics/uninstall_feedback`. Check that `detail` requires Include Comment Text. |
 
 ## Cleanup
 

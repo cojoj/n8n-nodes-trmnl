@@ -155,3 +155,141 @@ describe('Author', () => {
 		assert.ok(!JSON.stringify(rows).includes('private'));
 	});
 });
+
+const errors = { resource: 'author', operation: 'listPluginErrors' };
+const feedback = { resource: 'author', operation: 'getUninstallFeedback' };
+const privateText = 'synthetic-user-text';
+const timestamp = '2026-01-02T03:04:05Z';
+const errorRow = {
+	kind: 'recipe',
+	subject_id: 71,
+	owner: 'installer_setup',
+	plugin_name: null,
+	last_seen: timestamp,
+	count: 2,
+	hidden: true,
+};
+const comment = {
+	plugin_name: 'Example',
+	created_at: timestamp,
+	reason_label: null,
+	kind_label: null,
+};
+const totals = {
+	total: 1,
+	typical_days_installed: null,
+	window_days: 30,
+	reason_breakdown: [['Example', 1]],
+};
+const messages = [{ ...errorRow, message: privateText }];
+const comments = { ...totals, recent_comments: [{ ...comment, detail: privateText }] };
+describe('Author feedback', () => {
+	it('exposes a separate fixed opt-in for each kind of text', () => {
+		const description = new Trmnl().description;
+		for (const [parameters, key] of [
+			[errors, 'includeAuthorMessages'],
+			[feedback, 'includeFeedbackText'],
+		]) {
+			const prop = description.properties.find((p) => p.name === key);
+			assert.equal(prop.noDataExpression, true);
+			assert.equal(prop.default, false);
+			for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+				const node = reloadNode({
+					parameters: { ...parameters, includeAuthorMessages: true, includeFeedbackText: true },
+					typeVersion,
+				});
+				assert.deepEqual(node.parameters, { ...parameters, [key]: true });
+				assert.deepEqual(
+					description.credentials
+						.filter((c) => NodeHelpers.displayParameter(node.parameters, c, node, description))
+						.map((c) => c.name),
+					['trmnlAccountApi'],
+				);
+			}
+		}
+	});
+	it('requests authenticated feedback and error reports with redirects disabled', async () => {
+		for (const [p, data, path] of [
+			[feedback, comments, 'uninstall_feedback'],
+			[errors, messages, 'errors'],
+		]) {
+			const t = setup(p, ok(data));
+			await t.run();
+			assert.equal(t.requests.length, 1);
+			const [{ authentication, options }] = t.requests;
+			assert.equal(authentication, 'trmnlAccountApi');
+			assert.equal(options.method, 'GET');
+			assert.equal(options.url, 'https://trmnl.com/api/analytics/' + path);
+			assert.equal(options.disableFollowRedirect, true);
+			assert.equal(options.ignoreHttpStatusErrors, true);
+		}
+	});
+	it('drops free text by default and only returns it with the matching fixed switch', async () => {
+		for (const [p, key, data, redacted, full] of [
+			[
+				errors,
+				'includeAuthorMessages',
+				[{ ...messages[0], extra: privateText }],
+				[errorRow],
+				messages,
+			],
+			[
+				feedback,
+				'includeFeedbackText',
+				{ ...comments, recent_comments: [{ ...comments.recent_comments[0], extra: privateText }] },
+				[{ ...totals, recent_comments: [comment] }],
+				[comments],
+			],
+		]) {
+			for (const flag of [undefined, false, 1, 'true', '={{ true }}', true]) {
+				const params = {
+					...p,
+					includeAuthorMessages: true,
+					includeFeedbackText: true,
+					[key]: flag,
+				};
+				const rows = await setup(params, ok(data)).run();
+				assert.deepEqual(
+					rows.map((r) => r.json),
+					flag === true ? full : redacted,
+				);
+			}
+		}
+	});
+	it('handles empty reports without dropping zero counts or nulls', async () => {
+		const none = { ...totals, total: 0, recent_comments: [], reason_breakdown: [] };
+		assert.deepEqual(await setup(errors, ok([])).run(), []);
+		assert.deepEqual((await setup(feedback, ok(none)).run())[0].json, none);
+	});
+	it('rejects malformed or mixed reports and never echoes private text in failures', async () => {
+		for (const [p, data] of [
+			[errors, null],
+			[feedback, []],
+			[errors, [null]],
+			...[
+				{ count: -1 },
+				{ subject_id: 0 },
+				{ owner: 'unknown' },
+				{ message: 1 },
+				{ hidden: 1 },
+				{ kind: 'other' },
+				{ last_seen: 'invalid' },
+				{ plugin_name: [] },
+			].map((change) => [errors, [...messages, { ...messages[0], ...change }]]),
+			...[
+				{ window_days: 0 },
+				{ total: -1 },
+				{ typical_days_installed: 1.2 },
+				{ reason_breakdown: [['demo', -1]] },
+				{ recent_comments: [null] },
+				{ recent_comments: [{ ...comments.recent_comments[0], created_at: 'invalid' }] },
+			].map((change) => [feedback, { ...comments, ...change }]),
+		]) {
+			const t = setup({ ...p, includeAuthorMessages: true, includeFeedbackText: true }, ok(data));
+			await assert.rejects(
+				t.run,
+				(e) => e instanceof NodeApiError && !JSON.stringify({ ...e }).includes(privateText),
+			);
+		}
+	});
+});

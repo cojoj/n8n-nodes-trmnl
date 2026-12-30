@@ -182,7 +182,9 @@ recipe.
 
 Author analytics preserve nullable health values and the order of the
 daily growth series. Return search demand as the band that TRMNL supplies.
-Do not treat query text as markup or as a URL.
+Do not treat query text as markup or as a URL. Keep error messages and
+written feedback out of the default output. Only a fixed boolean can
+enable each type of text. Return documented fields only.
 
 App lists use the Account API. Keep the catalog key separate from
 the installation UUID. Check every row before returning any items.
