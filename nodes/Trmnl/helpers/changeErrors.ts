@@ -63,6 +63,11 @@ function profileGuidance(phase: NonNullable<TrmnlApiRequestContext['profilePhase
 // A verification failure can follow a successful write. Use the same guidance
 // for missing or malformed responses as for HTTP errors without a known cause.
 export function changeGuidance(context: Context, status?: number) {
+	if (context.resource === 'author' && context.write) {
+		if (rejected('write', status))
+			return 'TRMNL rejected the visibility change. Check the Account API permissions and the error row.';
+		return 'Visibility may have changed. Check List Plugin Errors before another request. Leave Retry On Fail off.';
+	}
 	if (context.screenPhase) {
 		if (context.screenPhase === 'before') return 'No screen removal was sent for this item.';
 		if (rejected(context.screenPhase, status))
@@ -91,6 +96,8 @@ export function changeGuidance(context: Context, status?: number) {
 
 function advice(context: Context, status: number | undefined, retryAfter: string | undefined) {
 	const denied = status === 401 || status === 403;
+	if (context.resource === 'author' && context.write && retryAfter)
+		return describeRetryAfter(retryAfter, 'Check the error list');
 	if (context.screenPhase) {
 		if (retryAfter) return describeRetryAfter(retryAfter, 'Check the assignment');
 		if (denied) return ' Check read and apps access for this account.';

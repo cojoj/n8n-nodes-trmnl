@@ -402,6 +402,17 @@ Use the Account API. Do not copy search text or account statistics into test log
 | MT-92 | Author → Get Uninstall Feedback | Compare totals, reasons and comment metadata with `/api/analytics/uninstall_feedback`. Check that `detail` requires Include Comment Text. |
 | MT-94 | Author → List Plugins | Compare IDs and statuses with `/api/my_plugins`. Only Include Integration Details can add the client ID and configured URLs. Never log the URLs or open them. |
 
+### MT-145 · Author → Hide Plugin Error and Unhide Plugin Error
+
+1. Back up the current error list. Use a disposable synthetic error key
+   with a unique message. Never change alerts for real error groups.
+2. Check both actions with confirmation off and with retries enabled.
+   Expect no request. Pass the row as an input item, confirm Hide and
+   check `hidden: true`. Confirm Unhide and check `hidden: false`.
+3. Check that results and errors omit the message. The DELETE URL
+   contains it. Protect request logs. Restore the synthetic group in
+   cleanup and compare the error list with the backup.
+
 ## Account profile
 
 ### MT-93 · Account → Get Profile

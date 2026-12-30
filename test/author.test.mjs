@@ -397,3 +397,164 @@ describe('Authored plugins', () => {
 		}
 	});
 });
+
+describe('Author error visibility', () => {
+	for (const hidden of [true, false]) {
+		const operation = hidden ? 'hidePluginError' : 'unhidePluginError';
+		const confirm = hidden ? 'confirmHidePluginError' : 'confirmUnhidePluginError';
+		const other = hidden ? 'confirmUnhidePluginError' : 'confirmHidePluginError';
+		const params = { resource: 'author', operation, [confirm]: true, authorErrorRow: messages[0] };
+		it(operation + ' uses separate fixed consent and the input row on reload', () => {
+			const saved = reloadNode({
+				parameters: { resource: 'author', operation, [other]: true, includeAuthorMessages: true },
+				typeVersion: 1.3,
+			}).parameters;
+			assert.deepEqual(saved, {
+				resource: 'author',
+				operation,
+				[confirm]: false,
+				authorErrorRow: '={{ $json }}',
+			});
+		});
+		it(operation + ' sends only the group key and returns a safe receipt', async () => {
+			for (const kind of ['recipe', 'third_party'])
+				for (const owner of ['author', 'installer_connection', 'installer_setup', 'upstream']) {
+					const message = '  ' + privateText + ' #1 + ?& 🌱\nnext  ';
+					const key = { kind, owner, message, subject_id: 71 };
+					const row = { ...errorRow, ...key, extra: 'private' };
+					const t = setup(
+						{ ...params, authorErrorRow: kind === 'recipe' ? row : JSON.stringify(row) },
+						ok({ hidden, message }),
+					);
+					const rows = await t.run();
+					assert.deepEqual(
+						rows.map((x) => x.json),
+						[{ success: true, operation, kind, owner, subject_id: 71, hidden }],
+					);
+					assert.equal(t.requests.length, 1);
+					const [{ authentication, options }] = t.requests;
+					assert.equal(authentication, 'trmnlAccountApi');
+					assert.equal(options.url, 'https://trmnl.com/api/analytics/hidden_errors');
+					assert.equal(options.method, hidden ? 'POST' : 'DELETE');
+					assert.equal(options.ignoreHttpStatusErrors, true);
+					assert.equal(options.disableFollowRedirect, true);
+					assert.deepEqual(options.body, hidden ? key : undefined);
+					assert.deepEqual(options.qs, hidden ? undefined : key);
+				}
+		});
+		it(
+			operation +
+				' blocks stale consent, retries, incomplete or malformed groups and expression errors',
+			async () => {
+				for (const authorErrorRow of [
+					null,
+					'{',
+					[],
+					errorRow,
+					...[
+						{ kind: 'external' },
+						{ subject_id: 0 },
+						{ owner: 'other' },
+						{ subject_id: '4' },
+						{ subject_id: Number.MAX_SAFE_INTEGER + 1 },
+						{ message: ' ' },
+						{ message: '\0' },
+						{ message: 42 },
+						{ message: '\ud800' },
+						{ success: false },
+						{ error: 'private' },
+					].map((change) => ({ ...messages[0], ...change })),
+				]) {
+					const t = setup({ ...params, authorErrorRow }, ok({ hidden }));
+					await assert.rejects(
+						t.run,
+						(e) => e instanceof NodeOperationError && !JSON.stringify(e).includes(privateText),
+					);
+					assert.equal(t.requests.length, 0);
+				}
+				for (const mode of ['={{ true }}', false, undefined, 'retry', 'expression']) {
+					const t = setup(
+						{
+							...params,
+							[other]: true,
+							[confirm]: ['retry', 'expression'].includes(mode) ? true : mode,
+						},
+						ok({ hidden }),
+					);
+					if (mode === 'retry') t.context.getNode().retryOnFail = true;
+					if (mode === 'expression')
+						t.context.getNodeParameter = (k) => {
+							if (k === 'authorErrorRow') throw new Error(privateText);
+							return params[k];
+						};
+					await assert.rejects(
+						t.run,
+						(e) => e instanceof NodeOperationError && !JSON.stringify(e).includes(privateText),
+					);
+					assert.equal(t.requests.length, 0);
+				}
+			},
+		);
+		it(
+			operation + ' accepts only an explicit matching acknowledgement and never replays',
+			async () => {
+				for (const reply of [
+					ok(null),
+					ok({}),
+					ok({ hidden: !hidden }),
+					ok({ hidden: String(hidden) }),
+					ok({ hidden, error: privateText }),
+					{ statusCode: 200, body: { success: false, data: { hidden } } },
+					...[201, 204, 302, 401, 403, 422, 503].map((statusCode) => ({
+						...ok({ hidden, message: privateText }),
+						statusCode,
+					})),
+				]) {
+					const t = setup(params, reply);
+					await assert.rejects(
+						t.run,
+						(e) => e instanceof NodeApiError && !JSON.stringify(e).includes(privateText),
+					);
+					assert.equal(t.requests.length, 1);
+				}
+			},
+		);
+		it(
+			operation +
+				' preserves item pairing, rate limits and per-item credentials without copying messages',
+			async () => {
+				const t = setup(params, undefined, {
+					inputItems: [{ json: {} }, { json: {} }],
+					continueOnFail: true,
+					parametersByItem: [
+						params,
+						{ ...params, authorErrorRow: { ...messages[0], subject_id: 72 } },
+					],
+					credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+				});
+				const calls = [];
+				t.context.helpers.httpRequestWithAuthentication = async (_, options, extra) => {
+					calls.push([
+						extra.credentialsDecrypted.data.apiKey,
+						(options.body ?? options.qs).subject_id,
+					]);
+					return calls.length === 1
+						? { statusCode: 429, headers: { 'retry-after': '9' }, body: { error: privateText } }
+						: ok({ hidden });
+				};
+				const rows = await t.run();
+				assert.deepEqual(calls, [
+					['first', 71],
+					['second', 72],
+				]);
+				assert.deepEqual(
+					rows.map((x) => x.pairedItem.item),
+					[0, 1],
+				);
+				assert.equal(rows[0].json.retryAfter, '9');
+				assert.equal(rows[1].json.hidden, hidden);
+				assert.equal(JSON.stringify(rows).includes(privateText), false);
+			},
+		);
+	}
+});

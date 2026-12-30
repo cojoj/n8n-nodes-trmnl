@@ -238,6 +238,11 @@ written feedback out of the default output. Only a fixed boolean can
 enable each type of text. Return documented fields only. Keep the
 third-party plugin list separate from installed settings and recipes.
 Exclude client IDs and URLs by default. Never return client secrets.
+Hide and Unhide use separate fixed confirmations. Select only the four
+group fields from each input row. Keep the message exactly as supplied.
+Send it in the POST body or DELETE query as required by TRMNL. Never
+include it in results or errors. Require HTTP 200 and a matching
+boolean `hidden` value.
 
 App lists use the Account API. Keep the catalog key separate from
 the installation UUID. Check every row before returning any items.

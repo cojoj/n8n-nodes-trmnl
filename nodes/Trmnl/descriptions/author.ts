@@ -22,6 +22,12 @@ export const authorProperties: INodeProperties[] = [
 				action: 'Get author uninstall feedback',
 			},
 			{
+				name: 'Hide Plugin Error',
+				value: 'hidePluginError',
+				description: 'Hide matching errors from the dashboard and email reports',
+				action: 'Hide an author plugin error',
+			},
+			{
 				name: 'List Plugin Errors',
 				value: 'listPluginErrors',
 				description: 'Read recent errors for published plugins, including hidden errors',
@@ -39,8 +45,46 @@ export const authorProperties: INodeProperties[] = [
 				description: 'Read searches with no matching plugin or recipe and their demand bands',
 				action: 'List author search insights',
 			},
+			{
+				name: 'Unhide Plugin Error',
+				value: 'unhidePluginError',
+				description: 'Show matching errors on the dashboard and in email reports again',
+				action: 'Unhide an author plugin error',
+			},
 		],
 		default: 'getAnalytics',
+	},
+	{
+		displayName: 'Plugin Error Row',
+		name: 'authorErrorRow',
+		type: 'json',
+		required: true,
+		default: '={{ $json }}',
+		displayOptions: {
+			show: { resource: ['author'], operation: ['hidePluginError', 'unhidePluginError'] },
+		},
+		description:
+			'One item from List Plugin Errors with Include Error Messages enabled. Filter the items first. TRMNL groups similar messages even when numbers or URLs differ.',
+	},
+	{
+		displayName: 'Confirm Hide Plugin Error',
+		name: 'confirmHidePluginError',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['author'], operation: ['hidePluginError'] } },
+		description:
+			'Whether to hide the matching group for each input item from the dashboard and email reports',
+	},
+	{
+		displayName: 'Confirm Unhide Plugin Error',
+		name: 'confirmUnhidePluginError',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['author'], operation: ['unhidePluginError'] } },
+		description:
+			'Whether to show the matching group again. TRMNL requires the message in the request URL. It can appear in request logs.',
 	},
 	{
 		displayName: 'Include Integration Details',

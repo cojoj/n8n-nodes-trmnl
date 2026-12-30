@@ -42,7 +42,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile, Update Profile |
 | TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Push Fleet, Push Fleet Device, Remove Fleet Device, Remove Fleet Master, Set Fleet Master, Uninstall, Update Fleet Alerts, Update Fleet Settings |
-| TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
+| TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, Hide Plugin Error, Unhide Plugin Error, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Mashup | Create, Get, Get Timeline, Reset Health, Update |
 | TRMNL | Platform | Get Framework, Get Server IPs |
@@ -414,6 +414,21 @@ The three options are off by default. TRMNL sends the original data to
 the node. The node omits those fields unless you enable the matching
 option. Protect execution data. Treat search terms, plugin names, messages
 and comments as input from other users.
+
+### Change error visibility
+
+1. Use **List Plugin Errors** with **Include Error Messages** enabled.
+   Filter the output to the groups you want to change.
+2. Select **Hide Plugin Error** to exclude matching errors from the
+   dashboard and email reports. Use **Unhide Plugin Error** to restore
+   them. TRMNL can group messages that differ in numbers or URLs.
+3. Keep **Plugin Error Row** set to the input item. The node sends
+   `kind`, `subject_id`, `owner` and `message`. Unhide sends the message
+   in the request URL. Protect request logs and execution data.
+4. Confirm the change and turn off **Retry On Fail**. Each input item
+   sends one request. The result includes `hidden` and omits the message.
+   Check **List Plugin Errors** after an interrupted request. Hidden
+   groups remain in that list while the errors are current.
 
 ## Check the TRMNL platform
 
