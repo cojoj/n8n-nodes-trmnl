@@ -124,6 +124,13 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Read plugin setting markup',
 			},
 			{
+				name: 'Remove Transform',
+				value: 'removeTransform',
+				description:
+					'Remove the private plugin’s JavaScript transform so renders use the original data',
+				action: 'Remove a plugin setting transform',
+			},
+			{
 				name: 'Reset Health',
 				value: 'resetHealth',
 				description: 'Clear the error count and resume scheduled renders for this plugin setting',
@@ -255,6 +262,7 @@ export const pluginSettingProperties: INodeProperties[] = [
 					'getTimeline',
 					'copy',
 					'delete',
+					'removeTransform',
 					'update',
 					'updateFields',
 					'downloadArchive',
@@ -265,6 +273,16 @@ export const pluginSettingProperties: INodeProperties[] = [
 			},
 		},
 		description: 'Numeric ID returned by Plugin Setting List',
+	},
+	{
+		displayName: 'Confirm Remove Transform',
+		name: 'confirmRemoveTransform',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['removeTransform'] } },
+		description:
+			'Whether to delete the transform script for each input item. Back up the script first. Renders will use the original data.',
 	},
 	{
 		displayName: 'Expected Plugin Name',

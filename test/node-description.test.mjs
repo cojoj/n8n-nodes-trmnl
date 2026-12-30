@@ -167,6 +167,7 @@ describe('TRMNL node description', () => {
 				'list',
 				'listMarkupVersions',
 				'readMarkup',
+				'removeTransform',
 				'resetHealth',
 				'restoreMarkupVersion',
 				'startPreview',

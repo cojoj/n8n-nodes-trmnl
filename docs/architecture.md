@@ -347,6 +347,12 @@ absent and all other original IDs are present. This check covers the
 settings visible to that credential. It cannot lock a plugin during a
 concurrent edit.
 
+Remove Transform uses the numeric setting ID and one Account API credential
+for both markup reads and the deletion. Require a fixed confirmation and
+block retries. Require a string at `transform_js` before the write, an
+empty HTTP 204 and an explicit null at the same size after the write.
+Keep the script and shared markup out of results and errors.
+
 Plugin Setting file transfers use the Account API. Require a saved
 confirmation for each direction. Exports can contain private polling
 data. Keep source text out of import results and saved errors. Read ZIPs
