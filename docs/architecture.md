@@ -322,7 +322,7 @@ the device playlist separately. A saved copy can change when a device
 switches away from it.
 
 Plugin Catalog Install, Recipe Install and Plugin Setting Update, Update
-Fields and Copy share a single Account API credential per input. Block
+Fields, Copy and Delete share a single Account API credential per input. Block
 retries and redirects. Validate the source before the write. Use the
 catalog ID from Get to create a plugin. Check the recipe installation
 method and require fixed switches for device placement and OAuth sharing.
@@ -330,7 +330,7 @@ Only send the device ID when selected. Verify one insertion and check
 the original playlist order and plugin assignments. Reject an empty
 string from a Fields expression before sending a request.
 
-Use numeric setting IDs for all three management operations. Check new
+Use numeric setting IDs for plugin management operations. Check new
 IDs against the original list. Compare the write response with a separate
 list read for Install, Copy and Update. Check the unselected settings
 against the original values. Accept an exact refresh interval even if it is
@@ -339,6 +339,13 @@ require a change from the original interval and verify the nearest option
 in Get Details. Update Fields returns an acknowledgment with a warning
 count. Some fields are secret. Do not include form values or raw warnings
 in the result or in errors. Do not replay a failed verification.
+
+For Plugin Setting Delete, require a fixed confirmation and an exact name
+match for the selected ID. Accept only an empty HTTP 204 response. Read
+the list again with the same credential. Check that the selected ID is
+absent and all other original IDs are present. This check covers the
+settings visible to that credential. It cannot lock a plugin during a
+concurrent edit.
 
 Plugin Setting file transfers use the Account API. Require a saved
 confirmation for each direction. Exports can contain private polling

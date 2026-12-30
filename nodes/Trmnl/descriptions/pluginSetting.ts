@@ -27,6 +27,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Copy a plugin setting',
 			},
 			{
+				name: 'Delete',
+				value: 'delete',
+				description: 'Permanently remove a plugin setting from the account and its playlists',
+				action: 'Delete a plugin setting',
+			},
+			{
 				name: 'Download Archive',
 				value: 'downloadArchive',
 				description: 'Download settings and Liquid files as a binary ZIP',
@@ -248,6 +254,7 @@ export const pluginSettingProperties: INodeProperties[] = [
 				operation: [
 					'getTimeline',
 					'copy',
+					'delete',
 					'update',
 					'updateFields',
 					'downloadArchive',
@@ -258,6 +265,32 @@ export const pluginSettingProperties: INodeProperties[] = [
 			},
 		},
 		description: 'Numeric ID returned by Plugin Setting List',
+	},
+	{
+		displayName: 'Expected Plugin Name',
+		name: 'expectedPluginName',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['delete'] } },
+		description: 'Exact name from Plugin Setting List, including case and spaces',
+	},
+	{
+		displayName:
+			'Back up the plugin and all affected playlists first. Deleting a plugin setting permanently removes the instance and can affect multiple devices.',
+		name: 'pluginDeletionNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['delete'] } },
+	},
+	{
+		displayName: 'Confirm Plugin Deletion',
+		name: 'confirmPluginDeletion',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['delete'] } },
+		description: 'Whether to permanently delete the matching plugin instance for each input item',
 	},
 	{
 		displayName: 'Confirm Export',

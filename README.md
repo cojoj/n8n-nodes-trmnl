@@ -52,7 +52,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
 | TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, Get Connect URL, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
-| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
+| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Delete, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -99,6 +99,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Room Booking → Delete Calendar, Delete Collection                                    | `delete`             |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
+| Plugin Setting → Delete                                                              | `read` and `delete`  |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
 | Save From Device with the default overwrite protection                               | `read` and `content` |
 | Playlist Item → Move, Set Duration, Add to Device and Reorder                        | `read` and `content` |
@@ -528,6 +529,13 @@ Supply a numeric **Plugin Setting ID** from List or a previous installation.
   mean that the current settings hide a field. Check the form in TRMNL.
 - **Copy** creates a new instance with the source settings and markup.
   Use the returned `id` to change the copy.
+- **Delete** permanently removes one plugin setting per input item. This
+  can affect playlists on multiple devices. Back up the plugin and all
+  affected playlists. Check the ID and copy the exact name from **List**
+  to **Expected Plugin Name**. Enable **Confirm Plugin Deletion** and
+  leave **Retry On Fail** off. The node checks the ID and name before
+  deletion and verifies the remaining IDs with a second list read. If
+  verification fails, check **List** and the playlists before you retry.
 
 The node masks **Fields (JSON)** and omits the values and warning text from
 its output. n8n saves literal inputs in the workflow. Use expressions for
