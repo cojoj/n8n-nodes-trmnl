@@ -1,10 +1,10 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { mashupDetails } from '../helpers/mashup';
 import { createdLayout, mashupDefinition, supportsLayout } from '../helpers/mashupCreate';
-import { isDevicePlaylist, playlistTarget, verifiesInsertion } from '../helpers/playlist';
+import { playlistTarget, verifiesInsertion } from '../helpers/playlist';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, count, nodeForError, requireNumericId } from '../utils';
+import { readPlaylistForChange, readMashupForChange } from './playlistReads';
 
 export async function createMashup(
 	ctx: IExecuteFunctions,
@@ -50,16 +50,7 @@ export async function createMashup(
 	if (!supportsLayout(layouts, definition))
 		throw fail('Check the layout and positions in Device Get. No mashup was sent.');
 	const playlist = (phase: 'before' | 'after') =>
-		requestAccountData(
-			ctx,
-			{ method: 'GET', url: url + '/playlist_items', ignoreHttpStatusErrors: true },
-			{ ...context, operationLabel: 'checking the device playlist', mashupPhase: phase },
-			(status, rows, body) =>
-				status === 200 && accepted(body) && isDevicePlaylist(rows, deviceId) && rows.every(accepted)
-					? rows
-					: undefined,
-			credential,
-		);
+		readPlaylistForChange(ctx, deviceId, credential, context, phase);
 	const before = await playlist('before');
 	const single = definition.layout === '1x1';
 	const { id, target } = await requestAccountData(
@@ -112,16 +103,7 @@ export async function createMashup(
 		visible: row.visible,
 	};
 	if (single) return { ...result, pluginSettingId: target.id };
-	const saved = await requestAccountData(
-		ctx,
-		{ method: 'GET', url: '/api/mashups/' + target.id, ignoreHttpStatusErrors: true },
-		{ ...context, operationLabel: 'verifying the new mashup', mashupPhase: 'after' },
-		(status, data, body) =>
-			status === 200 && accepted(body) && accepted(data)
-				? mashupDetails(data, target.id)
-				: undefined,
-		credential,
-	);
+	const saved = await readMashupForChange(ctx, target.id, credential, context, 'after');
 	if (!createdLayout(saved, definition, layouts)) throw mismatch();
 	return { ...result, mashupId: target.id, version: saved.version };
 }

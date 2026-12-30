@@ -453,6 +453,33 @@ const created = {
 	visible: true,
 };
 describe('Mashup creation', () => {
+	it('keeps playlist and mashup verification failures distinct from rejected edits', async () => {
+		const invalid = ok([{ ...old, error: secret }]);
+		const edit = {
+			resource: 'playlistItem',
+			operation: 'addToDevice',
+			deviceId: '9',
+			pluginSettingId: '42',
+		};
+		const row = { ...old, id: 7, plugin_setting_id: 42 };
+		for (const [parameters, replies, guidance] of [
+			[edit, [invalid], /No edit was sent/],
+			[edit, [before, ok(row), invalid], /edit may have been applied/],
+			[create, [device, invalid], /No mashup change was sent/],
+			[create, [device, before, ok(added), invalid], /new item may already be visible/],
+			[
+				create,
+				[device, before, ok(added), after, ok({ ...details, error: secret })],
+				/verifying the new mashup.*List by Device/,
+			],
+		]) {
+			const { run, calls } = setup(parameters, replies);
+			const [item] = await run();
+			assert.match(item.json.error, guidance);
+			assert.equal(JSON.stringify(item).includes(secret), false);
+			assert.equal(calls.length, replies.length);
+		}
+	});
 	it('reloads only active parameters and keeps confirmation fixed', () => {
 		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
 			const { parameters } = reloadNode({
