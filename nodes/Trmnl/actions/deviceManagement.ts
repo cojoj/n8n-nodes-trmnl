@@ -26,6 +26,12 @@ function readRequest(ctx: IExecuteFunctions, itemIndex: number, operation: Devic
 	const deviceId = requireNumericId(ctx, itemIndex, 'Device ID', param('deviceId'));
 	function settings(): IDataObject | undefined {
 		switch (operation) {
+			case 'setFirmwareUpdates': {
+				const enabled = node.parameters.firmwareUpdatesEnabled;
+				if (typeof enabled !== 'boolean' || node.parameters.confirmFirmwareUpdates !== true)
+					throw fail('Choose a fixed firmware update setting and confirm the change.');
+				return { ota_enabled: enabled };
+			}
 			case 'setAutoAdvance':
 			case 'setSleepScreen': {
 				const advance = operation === 'setAutoAdvance';
@@ -120,6 +126,22 @@ export async function manageDevice(
 		return { deviceId, operation, queued: true };
 	}
 	const expected = { ...patch };
+	if (operation === 'setFirmwareUpdates') {
+		const { ota_enabled, firmware_channel, pinned_firmware_version } = before;
+		if (
+			typeof ota_enabled !== 'boolean' ||
+			typeof firmware_channel !== 'string' ||
+			!firmware_channel.trim() ||
+			(pinned_firmware_version !== null && typeof pinned_firmware_version !== 'string')
+		)
+			throw buildTrmnlApiError(
+				this,
+				itemIndex,
+				'TRMNL returned incomplete firmware settings. No device write was sent for this item.',
+				{ ...context, operationLabel: 'checking the firmware settings' },
+			);
+		Object.assign(expected, { firmware_channel, pinned_firmware_version });
+	}
 	if (operation === 'setAutoAdvance' || operation === 'setSleepScreen') {
 		const advance = operation === 'setAutoAdvance';
 		const key = advance ? 'auto_advance' : 'sleep_screen_enabled';

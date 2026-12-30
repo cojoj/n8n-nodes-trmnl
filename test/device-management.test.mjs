@@ -12,6 +12,12 @@ const rename = { ...target, operation: 'rename', deviceName: '  Kitchen  ' };
 const rotate = { ...target, operation: 'setOrientation', orientation: 0 };
 const advance = { ...target, operation: 'setAutoAdvance', autoAdvance: false };
 const sleepScreen = { ...target, operation: 'setSleepScreen', sleepScreenEnabled: false };
+const firmware = {
+	...target,
+	operation: 'setFirmwareUpdates',
+	firmwareUpdatesEnabled: false,
+	confirmFirmwareUpdates: true,
+};
 const identify = { ...target, operation: 'identify', confirmIdentify: true };
 const secret = 'synthetic-private-value';
 const management = {
@@ -20,6 +26,7 @@ const management = {
 		'refresh_interval',
 		'orientation',
 		'auto_advance',
+		'ota_enabled',
 		'sleep_screen_enabled',
 		'low_battery_notification_enabled',
 		'offline_notification_enabled',
@@ -34,6 +41,9 @@ const device = {
 	name: secret,
 	orientation: 1,
 	auto_advance: true,
+	ota_enabled: true,
+	firmware_channel: 'production',
+	pinned_firmware_version: null,
 	sleep_screen_enabled: true,
 	sleep_mode_enabled: false,
 	sleep_start_time: 1320,
@@ -78,6 +88,7 @@ describe('Device management', () => {
 				rename,
 				rotate,
 				advance,
+				firmware,
 				sleepScreen,
 				identify,
 				{ ...alerts, notifications: { lowBattery: true } },
@@ -108,6 +119,8 @@ describe('Device management', () => {
 			[rename, { name: 'Kitchen' }],
 			[rotate, { orientation: 0 }],
 			[advance, { auto_advance: false }],
+			[firmware, { ota_enabled: false }],
+			[{ ...firmware, firmwareUpdatesEnabled: true }, { ota_enabled: true }],
 			[{ ...advance, autoAdvance: true }, { auto_advance: true }],
 			[sleepScreen, { sleep_screen_enabled: false }],
 			[{ ...sleepScreen, sleepScreenEnabled: true }, { sleep_screen_enabled: true }],
@@ -250,8 +263,63 @@ describe('Device management', () => {
 			assert.deepEqual(after.methods(), ['GET', 'PATCH', 'GET']);
 		}
 	});
+	it('requires fixed firmware consent and never takes it from an expression or another operation', async () => {
+		const saved = reloadNode({
+			typeVersion: 1.3,
+			parameters: { ...target, operation: firmware.operation, confirmIdentify: true },
+		}).parameters;
+		assert.equal(saved.confirmFirmwareUpdates, false);
+		assert.equal(saved.firmwareUpdatesEnabled, true);
+		const props = new Trmnl().description.properties;
+		for (const key of ['confirmFirmwareUpdates', 'firmwareUpdatesEnabled']) {
+			assert.ok(props.find((p) => p.name === key).noDataExpression);
+			for (const value of [undefined, null, 'true', '={{ true }}', 0, 1, {}]) {
+				const t = setup({ ...firmware, [key]: value }, [], {
+					parametersByItem: [firmware],
+					continueOnFail: false,
+				});
+				await assert.rejects(t.run, /fixed firmware/);
+				assert.equal(t.calls.length, 0);
+			}
+		}
+		const t = setup(saved, [], { continueOnFail: false });
+		await assert.rejects(t.run, /fixed firmware/);
+		assert.equal(t.calls.length, 0);
+	});
+	it('rejects incomplete firmware state before sending a write', async () => {
+		for (const change of [
+			{ ota_enabled: 'false' },
+			{ firmware_channel: '' },
+			{ firmware_channel: undefined },
+			{ pinned_firmware_version: undefined },
+			{ pinned_firmware_version: 1 },
+		]) {
+			const t = setup(firmware, [updated(change)], { continueOnFail: false });
+			await assert.rejects(t.run, /No device write/);
+			assert.deepEqual(t.methods(), ['GET']);
+		}
+	});
+	it('requires the selected update flag and preserves the original channel and pin', async () => {
+		const prior = updated({ pinned_firmware_version: '1.2.3' });
+		const changed = { ota_enabled: false, pinned_firmware_version: '1.2.3' };
+		for (const change of [
+			{ ota_enabled: true },
+			{ firmware_channel: 'development' },
+			{ pinned_firmware_version: null },
+		]) {
+			const t = setup(firmware, [prior, updated(changed), updated({ ...changed, ...change })], {
+				continueOnFail: false,
+			});
+			await assert.rejects(t.run, /did not confirm/);
+			assert.deepEqual(t.methods(), ['GET', 'PATCH', 'GET']);
+			assert.deepEqual(t.calls[1].request.body, { ota_enabled: false });
+		}
+		const t = setup(firmware, [prior, prior], { continueOnFail: false });
+		await assert.rejects(t.run, NodeApiError);
+		assert.deepEqual(t.methods(), ['GET', 'PATCH']);
+	});
 	it('disables automatic retries for device management', async () => {
-		for (const p of [refresh, alerts, rename, rotate, advance, sleepScreen, identify]) {
+		for (const p of [refresh, alerts, rename, rotate, advance, firmware, sleepScreen, identify]) {
 			const { run, calls, context } = setup(p);
 			context.getNode().retryOnFail = true;
 			assert.match((await run())[0].json.error, /Retry On Fail/);
@@ -262,6 +330,7 @@ describe('Device management', () => {
 		for (const [p, changes] of [
 			[rename, { writable_fields: [] }],
 			[advance, { writable_fields: ['sleep_screen_enabled'] }],
+			[firmware, { writable_fields: ['firmware_channel'] }],
 			[sleepScreen, { writable_fields: ['sleep_mode_enabled', 'auto_advance'] }],
 			[alerts, { writable_fields: ['low_battery_notification_enabled'] }],
 			[refresh, { refresh_interval: { minimum: 600, maximum: 900 } }],

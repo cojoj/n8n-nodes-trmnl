@@ -97,6 +97,12 @@ export const deviceProperties: INodeProperties[] = [
 				action: 'Set device auto advance',
 			},
 			{
+				name: 'Set Firmware Updates',
+				value: 'setFirmwareUpdates',
+				description: 'Choose whether a device accepts over-the-air firmware updates',
+				action: 'Set device firmware updates',
+			},
+			{
 				name: 'Set Orientation',
 				value: 'setOrientation',
 				description: 'Select an orientation the device supports',
@@ -168,6 +174,7 @@ export const deviceProperties: INodeProperties[] = [
 					'identify',
 					'rename',
 					'setAutoAdvance',
+					'setFirmwareUpdates',
 					'setOrientation',
 					'setRefreshInterval',
 					'setSleepScreen',
@@ -316,6 +323,26 @@ export const deviceProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['device'], operation: ['setAutoAdvance'] } },
 		description:
 			'Whether to advance the playlist automatically. Turn off to repeat the screen until a button press or restart. TRMNL marks this setting as beta.',
+	},
+	{
+		displayName: 'Firmware Updates Enabled',
+		name: 'firmwareUpdatesEnabled',
+		type: 'boolean',
+		default: true,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['device'], operation: ['setFirmwareUpdates'] } },
+		description:
+			'Whether the device accepts over-the-air firmware updates. Turning this off can delay security fixes.',
+	},
+	{
+		displayName: 'Confirm Firmware Updates Setting',
+		name: 'confirmFirmwareUpdates',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['device'], operation: ['setFirmwareUpdates'] } },
+		description:
+			'Whether to apply this setting to each input device. This does not select or install a firmware version.',
 	},
 	{
 		displayName: 'Sleep Screen Enabled',
