@@ -45,6 +45,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Enable plugin setting debug logs',
 			},
 			{
+				name: 'Generate Featured Image',
+				value: 'generateFeaturedImage',
+				description: 'Request a fresh render for the recipe listing',
+				action: 'Generate a plugin setting featured image',
+			},
+			{
 				name: 'Get Data',
 				value: 'getData',
 				description:
@@ -122,6 +128,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				value: 'readMarkup',
 				description: 'Read the saved Liquid markup for a Plugin Setting size',
 				action: 'Read plugin setting markup',
+			},
+			{
+				name: 'Remove Featured Image',
+				value: 'removeFeaturedImage',
+				description: 'Remove the featured image so the recipe listing shows a screenshot',
+				action: 'Remove a plugin setting featured image',
 			},
 			{
 				name: 'Remove Transform',
@@ -262,6 +274,8 @@ export const pluginSettingProperties: INodeProperties[] = [
 					'getTimeline',
 					'copy',
 					'delete',
+					'generateFeaturedImage',
+					'removeFeaturedImage',
 					'removeTransform',
 					'update',
 					'updateFields',
@@ -273,6 +287,39 @@ export const pluginSettingProperties: INodeProperties[] = [
 			},
 		},
 		description: 'Numeric ID returned by Plugin Setting List',
+	},
+	{
+		displayName:
+			'Check the render and screenshot for private data. The marketplace can display these images. Wait for any active render to finish before changing the image.',
+		name: 'featuredImageNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: {
+			show: {
+				resource: ['pluginSetting'],
+				operation: ['generateFeaturedImage', 'removeFeaturedImage'],
+			},
+		},
+	},
+	{
+		displayName: 'Confirm Generate Featured Image',
+		name: 'confirmGenerateFeaturedImage',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['generateFeaturedImage'] } },
+		description:
+			'Whether to request a new featured image for each input item. Check that the render contains no private data before you show it on the marketplace.',
+	},
+	{
+		displayName: 'Confirm Remove Featured Image',
+		name: 'confirmRemoveFeaturedImage',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['removeFeaturedImage'] } },
+		description:
+			'Whether to remove each featured image. The marketplace can show a screenshot instead.',
 	},
 	{
 		displayName: 'Confirm Remove Transform',

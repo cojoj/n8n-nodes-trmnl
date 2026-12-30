@@ -357,6 +357,8 @@ only the test installation and verify the original state afterwards.
 | MT-130 | Room Booking → Get Connect URL | Compare form details for all four account types with independent reads. Do not follow links or grant access. Check that the integration list stays empty. |
 | MT-131 | Plugin Setting → Delete | Back up plugin settings and all playlists. Create a disposable private plugin. Check that a wrong expected name leaves the plugin intact. Delete it with its exact name and ID, then compare the settings and playlists with the backups. |
 | MT-132 | Plugin Setting → Remove Transform | Use a disposable private plugin. Save and read a test script at `transform_js`. Confirm removal, read the null result independently and check that another attempt stops before deletion. Delete the test plugin and verify the backups. |
+| MT-133 | Plugin Setting → Generate Featured Image | Back up the playlists and settings. Use a disposable private plugin with static test markup and no personal data. Confirm generation and check for `generating`. |
+| MT-134 | Plugin Setting → Remove Featured Image | Wait for the disposable render. Confirm removal and verify a second attempt reports HTTP 422. Delete the test plugin and compare the backups. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

@@ -118,6 +118,8 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.operation === 'removeFeaturedImage')
+		return 'There is no featured image to remove. Check the plugin and wait for any active render to finish.';
 	if (
 		context.resource === 'roomBooking' &&
 		['createCollection', 'updateCollection'].includes(context.operation)
@@ -218,6 +220,8 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.operation === 'generateFeaturedImage' || context.operation === 'removeFeaturedImage')
+		return 'Check the featured image in TRMNL and wait for any active render before another request.';
 	if (
 		context.resource === 'roomBooking' &&
 		['createCollection', 'updateCollection', 'deleteCollection'].includes(context.operation)
@@ -626,7 +630,15 @@ function getApiErrorMessage(
 		if (context.operation === 'getRefresh') {
 			retryGuidance = ' Leave Retry On Fail off. A completed result can only be read once.';
 		}
-		if (['clearState', 'enableDebugLogs', 'resetHealth'].includes(context.operation)) {
+		if (
+			[
+				'clearState',
+				'enableDebugLogs',
+				'resetHealth',
+				'generateFeaturedImage',
+				'removeFeaturedImage',
+			].includes(context.operation)
+		) {
 			retryGuidance = ' Leave Retry On Fail off. Check the plugin before sending another request.';
 		}
 
