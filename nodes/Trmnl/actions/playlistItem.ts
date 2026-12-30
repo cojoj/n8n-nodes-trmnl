@@ -13,21 +13,6 @@ import {
 import { buildTrmnlApiError, trmnlAccountApiRequest } from '../transport';
 import { getNumericId, isObject, normalizeResponse, unwrapValidationResult } from '../utils';
 
-function getPlaylistItemId(executeFunctions: IExecuteFunctions, itemIndex: number): number {
-	const value = String(executeFunctions.getNodeParameter('playlistItemId', itemIndex)).trim();
-	const numericValue = Number(value);
-
-	if (!/^\d+$/.test(value) || !Number.isSafeInteger(numericValue) || numericValue <= 0) {
-		throw new NodeOperationError(
-			executeFunctions.getNode(),
-			'Playlist Item ID must be a positive integer.',
-			{ itemIndex },
-		);
-	}
-
-	return numericValue;
-}
-
 export async function listPlaylistItems(
 	this: IExecuteFunctions,
 	itemIndex: number,
@@ -59,7 +44,7 @@ export async function setPlaylistItemVisibility(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<IDataObject> {
-	const playlistItemId = getPlaylistItemId(this, itemIndex);
+	const playlistItemId = getNumericId(this, itemIndex, 'playlistItemId');
 	const visible = this.getNodeParameter('visible', itemIndex);
 
 	if (typeof visible !== 'boolean') {
