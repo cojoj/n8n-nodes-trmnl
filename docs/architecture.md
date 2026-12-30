@@ -146,12 +146,15 @@ expiry or a success flag for the two HTTP 204 responses, plus the numeric
 plugin reference when available.
 
 Device management uses one Account API credential and one device ID per
-input item. Set Refresh Interval, Update Notifications, Rename and Set
-Orientation check `management.writable_fields` and the applicable model
+input item. Set Auto Advance, Set Sleep Screen, Set Refresh Interval,
+Update Notifications, Rename and Set Orientation check
+`management.writable_fields` and the applicable model
 limits before sending a single PATCH. Check the returned device ID and
 selected settings. Read the device again to detect ignored writes. Return
 only the confirmed settings and operation metadata. Do not retry or send
 a corrective write. Update Sleep Mode keeps its existing contract.
+Require a current boolean for the selected screen setting. For Set Sleep
+Screen, verify that the daily start, end and enabled state did not change.
 
 If TRMNL returns invalid capability data, report a sanitized API error.
 If valid capabilities exclude the request, report an operation error.

@@ -91,6 +91,12 @@ export const deviceProperties: INodeProperties[] = [
 				action: 'Rename a device',
 			},
 			{
+				name: 'Set Auto Advance',
+				value: 'setAutoAdvance',
+				description: 'Advance the playlist automatically or repeat the current screen',
+				action: 'Set device auto advance',
+			},
+			{
 				name: 'Set Orientation',
 				value: 'setOrientation',
 				description: 'Select an orientation the device supports',
@@ -101,6 +107,12 @@ export const deviceProperties: INodeProperties[] = [
 				value: 'setRefreshInterval',
 				description: 'Set the number of seconds between device check-ins',
 				action: 'Set device refresh interval',
+			},
+			{
+				name: 'Set Sleep Screen',
+				value: 'setSleepScreen',
+				description: 'Enable or disable the sleep screen without changing the schedule',
+				action: 'Set device sleep screen',
 			},
 			{
 				name: 'Update Notifications',
@@ -155,8 +167,10 @@ export const deviceProperties: INodeProperties[] = [
 					'getTimeline',
 					'identify',
 					'rename',
+					'setAutoAdvance',
 					'setOrientation',
 					'setRefreshInterval',
+					'setSleepScreen',
 					'updateNotifications',
 					'updateSleepMode',
 				],
@@ -293,6 +307,24 @@ export const deviceProperties: INodeProperties[] = [
 		type: 'notice',
 		default: '',
 		displayOptions: { show: { resource: ['device'], operation: ['getPlaylistCoverage'] } },
+	},
+	{
+		displayName: 'Auto Advance',
+		name: 'autoAdvance',
+		type: 'boolean',
+		default: true,
+		displayOptions: { show: { resource: ['device'], operation: ['setAutoAdvance'] } },
+		description:
+			'Whether to advance the playlist automatically. Turn off to repeat the screen until a button press or restart. TRMNL marks this setting as beta.',
+	},
+	{
+		displayName: 'Sleep Screen Enabled',
+		name: 'sleepScreenEnabled',
+		type: 'boolean',
+		default: true,
+		displayOptions: { show: { resource: ['device'], operation: ['setSleepScreen'] } },
+		description:
+			'Whether to show the sleep screen during sleep mode. This setting does not change the sleep schedule.',
 	},
 	{
 		displayName: 'Refresh Interval (Seconds)',
