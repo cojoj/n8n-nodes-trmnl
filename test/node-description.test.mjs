@@ -53,7 +53,14 @@ describe('TRMNL node description', () => {
 			},
 			hide: {
 				markupAuthentication: ['none'],
-				operation: ['listModels', 'listPalettes', 'listCategories'],
+				operation: [
+					'listModels',
+					'listPalettes',
+					'listCategories',
+					'listFirmware',
+					'getFirmware',
+					'listFlashFirmware',
+				],
 			},
 		});
 
@@ -71,12 +78,15 @@ describe('TRMNL node description', () => {
 			operation.options.map((option) => option.value),
 			[
 				'get',
+				'getFirmware',
 				'getForecast',
 				'getLogs',
 				'getPlaylistCoverage',
 				'getTimeline',
 				'identify',
 				'list',
+				'listFirmware',
+				'listFlashFirmware',
 				'listModels',
 				'listPalettes',
 				'rename',

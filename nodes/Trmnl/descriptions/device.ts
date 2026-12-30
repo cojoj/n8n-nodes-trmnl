@@ -19,6 +19,12 @@ export const deviceProperties: INodeProperties[] = [
 				action: 'Get a device',
 			},
 			{
+				name: 'Get Firmware',
+				value: 'getFirmware',
+				description: 'Get stable firmware information for one model',
+				action: 'Get device firmware information',
+			},
+			{
 				name: 'Get Forecast',
 				value: 'getForecast',
 				description: 'Simulate upcoming device check-ins and wait times',
@@ -53,6 +59,18 @@ export const deviceProperties: INodeProperties[] = [
 				value: 'list',
 				description: 'List devices in the authenticated TRMNL account',
 				action: 'List devices',
+			},
+			{
+				name: 'List Firmware',
+				value: 'listFirmware',
+				description: 'List stable firmware releases by device model',
+				action: 'List device firmware releases',
+			},
+			{
+				name: 'List Flash Firmware',
+				value: 'listFlashFirmware',
+				description: 'List builds for the TRMNL web flasher by model',
+				action: 'List device firmware for the web flasher',
 			},
 			{
 				name: 'List Models',
@@ -98,6 +116,16 @@ export const deviceProperties: INodeProperties[] = [
 			},
 		],
 		default: 'list',
+	},
+	{
+		displayName: 'Firmware Model',
+		name: 'firmwareModel',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'v2',
+		displayOptions: { show: { resource: ['device'], operation: ['getFirmware'] } },
+		description: 'Use model from List Firmware. This reads version information only.',
 	},
 	{
 		displayName: 'Model Name',

@@ -12,6 +12,7 @@ import {
 } from './actions/diagnostics';
 import { discovery } from './actions/discovery';
 import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
+import { readFirmware } from './actions/firmware';
 import { editPlaylist } from './actions/playlistEdit';
 import { transferPluginFiles } from './actions/pluginFiles';
 import { managePlugin } from './actions/pluginManagement';
@@ -76,6 +77,13 @@ async function routeJsonOperation(
 		return [await sendAsyncCallback.call(this, itemIndex, callback)];
 	}
 
+	if (
+		resource === 'device' &&
+		(operation === 'listFirmware' ||
+			operation === 'getFirmware' ||
+			operation === 'listFlashFirmware')
+	)
+		return readFirmware(this, itemIndex, operation);
 	if (resource === 'device' && (operation === 'listModels' || operation === 'listPalettes'))
 		return await listDisplayCatalog(this, itemIndex, operation);
 

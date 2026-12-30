@@ -335,9 +335,11 @@ function getApiErrorMessage(
 	if (context.credentialBoundary === 'public' && context.resource !== 'markup') {
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
 		return (
-			(context.resource === 'pluginCatalog'
-				? 'TRMNL could not list plugin categories'
-				: 'TRMNL could not read the public display catalog') +
+			(context.target === 'firmware catalog'
+				? 'TRMNL could not read the public firmware catalog'
+				: context.resource === 'pluginCatalog'
+					? 'TRMNL could not list plugin categories'
+					: 'TRMNL could not read the public display catalog') +
 			status +
 			'.' +
 			(context.playlistCheck ? ' ' + playlistCheckGuidance(context.playlistCheck) : '') +
@@ -830,6 +832,22 @@ export async function requestPublicCatalog<T>(
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
 	parse: (rows: unknown[]) => T | undefined,
 ): Promise<T> {
+	return requestPublicData(ctx, url, context, (rows) =>
+		Array.isArray(rows) && rows.length ? parse(rows) : undefined,
+	);
+}
+
+export async function requestPublicData<T>(
+	ctx: IExecuteFunctions,
+	url:
+		| '/api/models'
+		| '/api/palettes'
+		| '/api/categories'
+		| '/api/firmware'
+		| `/api/firmware/${string}`,
+	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
+	parse: (data: unknown) => T | undefined,
+): Promise<T> {
 	const result = asRecord(
 		await trmnlPublicApiRequest.call(
 			ctx,
@@ -846,13 +864,7 @@ export async function requestPublicCatalog<T>(
 	);
 	if (typeof result?.statusCode === 'number' && result.statusCode !== 200)
 		throw createTrmnlApiError(ctx, result, { ...context, credentialBoundary: 'public' });
-	if (
-		result?.statusCode !== 200 ||
-		!accepted(result.body) ||
-		!Array.isArray(result.body.data) ||
-		!result.body.data.length
-	)
-		throw invalidApiResponse(ctx, context);
+	if (result?.statusCode !== 200 || !accepted(result.body)) throw invalidApiResponse(ctx, context);
 	const data = parse(result.body.data);
 	if (data === undefined) throw invalidApiResponse(ctx, context);
 	return data;
