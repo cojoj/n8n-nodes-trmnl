@@ -17,7 +17,7 @@ The package uses different credentials:
 
 - **TRMNL Private Plugin API** identifies one documented Private Plugin Webhook
   endpoint by full URL or Plugin Setting UUID.
-- **TRMNL Account API** stores the bearer key for App, Author, Markup Render, Device,
+- **TRMNL Account API** stores the bearer key for Account, App, Author, Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe and Plugin Setting operations.
   Node v1.3 requires the key for Render. Earlier versions use it only if the user selects Account API.
 - **TRMNL Polling Header Auth API** authenticates inbound requests to the TRMNL
@@ -30,6 +30,11 @@ logs, fixtures, screenshots, or errors.
 Resolve Account API and Private Plugin credentials once for each item. Pass
 the result to the HTTP helper. Without it, the helper evaluates credential
 expressions against the first item in the batch.
+
+Only Account Get Profile reads `GET /api/me`. TRMNL can echo the API
+key. Build a new record from validated scalar fields. Exclude the key,
+unknown fields and raw response data. Require a fixed switch for names
+and email addresses.
 
 The Account API credential test sends one `GET /api/devices` request with
 redirects disabled. It accepts a device list or an HTTP 403 with a recognized

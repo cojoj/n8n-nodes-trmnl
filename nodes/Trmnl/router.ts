@@ -1,6 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import { getProfile } from './actions/account';
 import { listApps } from './actions/app';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { readAuthor } from './actions/author';
@@ -84,6 +85,8 @@ async function routeJsonOperation(
 			operation === 'listPluginErrors')
 	)
 		return readAuthor(this, itemIndex, operation);
+	if (resource === 'account' && operation === 'getProfile')
+		return [await getProfile(this, itemIndex)];
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
 		return listApps(this, itemIndex, operation);
 	if (resource === 'asyncPolling' && operation === 'sendCallback' && callback) {

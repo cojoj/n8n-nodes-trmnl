@@ -322,6 +322,16 @@ Use the Account API. Do not copy search text or account statistics into test log
 | MT-91 | Author → List Plugin Errors | Compare groups with `/api/analytics/errors`. Include hidden groups. Check that `message` requires Include Error Messages. |
 | MT-92 | Author → Get Uninstall Feedback | Compare totals, reasons and comment metadata with `/api/analytics/uninstall_feedback`. Check that `detail` requires Include Comment Text. |
 
+## Account profile
+
+### MT-93 · Account → Get Profile
+
+1. Use the Account API. Compare the ID, locale, time zone and title bar
+   setting with an independent profile read. Never log the raw response.
+2. Verify that only **Include Personal Data** adds names and addresses.
+3. Check that the key and `api_key` field are absent in both modes.
+   Clear temporary executions after the check.
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.
