@@ -210,3 +210,133 @@ describe('Room Booking calendar changes', () => {
 		assert.equal(t.requests.length, 1);
 	});
 });
+
+const edit = {
+	...base,
+	operation: 'updateCalendar',
+	bookingCalendarId: calendar.id,
+	confirmUpdateCalendar: true,
+	bookingCalendarChanges: { showLogo: false },
+};
+describe('Room Booking calendar updates', () => {
+	it('sends only selected calendar fields, including false and zero', async () => {
+		const changes = {
+			name: 'Updated',
+			capacity: 0,
+			feedUrl: feed,
+			timeZone: 'Europe/Warsaw',
+			showQr: false,
+			showLogo: false,
+		};
+		const patch = {
+			name: 'Updated',
+			capacity: 0,
+			ics_url: feed,
+			timezone: 'Europe/Warsaw',
+			show_booking_qr: false,
+			show_company_logo: false,
+		};
+		const parameters = { ...edit, bookingCalendarChanges: changes };
+		const n = reloadNode({ typeVersion: 1.3, parameters: { ...add, ...parameters } });
+		assert.deepEqual(n.parameters, parameters);
+		const t = setup(n.parameters, ok({ ...calendar, ...patch }));
+		const [r] = await t.run();
+		assert.equal(r.json.name, patch.name);
+		assert.equal(JSON.stringify(r).includes('private'), false);
+		assert.equal(t.requests.length, 1);
+		const [{ options }] = t.requests;
+		assert.equal(options.url, root + '/' + calendar.id);
+		assert.equal(options.method, 'PATCH');
+		assert.deepEqual(options.body, patch);
+	});
+	it('clears only explicit iCal overrides and accepts the effective time zone', async () => {
+		const t = setup({
+			...edit,
+			bookingCalendarChanges: { clearCapacity: true, useInstallationZone: true },
+		});
+		await t.run();
+		assert.deepEqual(t.requests[0].options.body, { capacity: null, timezone: null });
+	});
+	it('uses provider overrides for Google and Microsoft calendars', async () => {
+		for (const kind of ['google', 'microsoft']) {
+			const c = { ...calendar, kind, id: kind + ':6', feed_backed: false };
+			const update = (bookingCalendarChanges) =>
+				setup({ ...edit, bookingCalendarId: c.id, bookingCalendarChanges }, ok(c));
+			const rename = update({ name: c.name, showQr: false });
+			await rename.run();
+			assert.deepEqual(rename.requests[0].options.body, {
+				override_name: c.name,
+				show_booking_qr: false,
+			});
+			const reset = update({ useProviderName: true });
+			await reset.run();
+			assert.deepEqual(reset.requests[0].options.body, { override_name: null });
+			for (const change of [
+				{ name: c.name, useProviderName: true },
+				{ capacity: 2 },
+				{ timeZone: 'UTC' },
+				{ feedUrl: feed },
+			]) {
+				const t = update(change);
+				await assert.rejects(t.run, NodeOperationError);
+				assert.equal(t.requests.length, 0);
+			}
+		}
+	});
+	it('rejects invalid changes, missing confirmation, retries and expression failures before HTTP', async () => {
+		for (const patch of [
+			{ confirmUpdateCalendar: '={{ true }}' },
+			{ confirmUpdateCalendar: false, confirmCreateCalendar: true },
+			...[
+				null,
+				[],
+				{},
+				{ name: ' ' },
+				{ feedUrl: 'bad' },
+				{ capacity: 2.5 },
+				{ clearCapacity: true, capacity: 3 },
+				{ showLogo: 1 },
+				{ showQr: 'false' },
+				{ useProviderName: true },
+				{ timeZone: 'bad' },
+				{ timeZone: 'Europe/Warsaw', useInstallationZone: true },
+				{ unknown: true },
+			].map((bookingCalendarChanges) => ({ bookingCalendarChanges })),
+		]) {
+			const t = setup({ ...edit, ...patch });
+			await assert.rejects(t.run, NodeOperationError);
+			assert.equal(t.requests.length, 0);
+		}
+		const retry = setup(edit);
+		retry.context.getNode().retryOnFail = true;
+		await assert.rejects(retry.run, /Retry On Fail/);
+		assert.equal(retry.requests.length, 0);
+		const expression = setup(edit);
+		const get = expression.context.getNodeParameter;
+		expression.context.getNodeParameter = (k, ...args) => {
+			if (k === 'bookingCalendarChanges') throw new Error(feed);
+			return get(k, ...args);
+		};
+		await assert.rejects(
+			expression.run,
+			(e) => e instanceof NodeOperationError && !JSON.stringify(e).includes('private'),
+		);
+		assert.equal(expression.requests.length, 0);
+	});
+	it('requires a matching ID and returned fields and keeps feed addresses out of errors', async () => {
+		for (const [changes, response] of [
+			[{ capacity: 2 }, ok(calendar)],
+			[{ showLogo: false }, ok({ ...calendar, id: 'ical:7' })],
+			[{ feedUrl: feed }, ok({ ...calendar, ics_url: 'https://example.test/other' })],
+			[{ feedUrl: feed }, { statusCode: 422, body: { error: feed } }],
+			[{ name: 'New' }, { statusCode: 502, body: { error: 'private' } }],
+		]) {
+			const t = setup({ ...edit, bookingCalendarChanges: changes }, response);
+			await assert.rejects(
+				t.run,
+				(e) => e instanceof NodeApiError && !JSON.stringify(e).includes('private'),
+			);
+			assert.equal(t.requests.length, 1);
+		}
+	});
+});

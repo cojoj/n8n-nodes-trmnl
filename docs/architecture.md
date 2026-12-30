@@ -260,6 +260,9 @@ selected attachment flag on upload and require an empty 204 on removal.
 Calendar writes require operation-specific confirmation. Pass a feed URL
 only in the create body. Check the returned calendar name on creation,
 match the typed ID on refetch and limit deletion to iCal targets.
+Select calendar changes by provider. Validate all changes before sending
+one PATCH. The response has effective names and time zones. It cannot
+confirm the source of a value after clearing an override.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.

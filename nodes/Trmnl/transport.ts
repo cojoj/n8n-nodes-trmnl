@@ -118,6 +118,8 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.resource === 'roomBooking' && context.operation === 'updateCalendar')
+		return 'TRMNL rejected the calendar changes. Check the calendar type and selected fields.';
 	if (context.resource === 'roomBooking' && context.operation === 'createCalendar')
 		return 'TRMNL rejected the iCal calendar. Check the name and feed URL.';
 	if (context.resource === 'roomBooking' && context.operation === 'deleteCalendar')
@@ -213,7 +215,9 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
 	if (
 		context.resource === 'roomBooking' &&
-		['createCalendar', 'deleteCalendar', 'refetchCalendar'].includes(context.operation)
+		['createCalendar', 'deleteCalendar', 'refetchCalendar', 'updateCalendar'].includes(
+			context.operation,
+		)
 	)
 		return 'TRMNL may have applied the change. Check List Calendars before sending another request.';
 	if (context.resource === 'roomBooking')

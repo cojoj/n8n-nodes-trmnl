@@ -1,24 +1,15 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { bookingCalendar } from '../helpers/bookingLists';
+import { feedUrl, calendarChanges, matchesCalendarChanges } from '../helpers/calendarChanges';
 import { nonEmpty } from '../helpers/discovery';
 import { requestAccountData } from '../transport';
 import { accepted, nodeForError } from '../utils';
 import { appTarget } from './app';
 import { bookingTarget } from './bookingTarget';
 
-function feedUrl(value: unknown): value is string {
-	if (!nonEmpty(value) || !/^(https?|webcal):\/\/[^/]/i.test(value) || /[\s\\#]/.test(value))
-		return false;
-	try {
-		const url = new URL(value.replace(/^webcal:/i, 'https:'));
-		return Boolean(url.hostname) && !url.username && !url.password;
-	} catch {
-		return false;
-	}
-}
-
 const actions = {
+	updateCalendar: { confirm: 'confirmUpdateCalendar', label: 'updating a room calendar' },
 	createCalendar: { confirm: 'confirmCreateCalendar', label: 'adding an iCal calendar' },
 	deleteCalendar: { confirm: 'confirmDeleteCalendar', label: 'removing an iCal calendar' },
 	refetchCalendar: { confirm: 'confirmRefetchCalendar', label: 'refreshing a room calendar' },
@@ -59,12 +50,25 @@ export async function changeBookingCalendar(
 			throw fail(
 				'Only iCal calendars can be deleted here. Manage Google and Microsoft calendars in TRMNL.',
 			);
-		url = target.url + (remove ? '' : '/refetches');
+		url = target.url + (operation === 'refetchCalendar' ? '/refetches' : '');
+		if (operation === 'updateCalendar') {
+			let changes: unknown;
+			try {
+				changes = ctx.getNodeParameter('bookingCalendarChanges', itemIndex, {});
+			} catch {
+				throw fail('Could not evaluate the selected calendar changes.');
+			}
+			body = calendarChanges(changes, id.startsWith('ical:'));
+			if (!body)
+				throw fail(
+					'Choose valid changes for this calendar type. Do not set and clear the same value.',
+				);
+		}
 	}
 	return requestAccountData<IDataObject>(
 		ctx,
 		{
-			method: remove ? 'DELETE' : 'POST',
+			method: remove ? 'DELETE' : operation === 'updateCalendar' ? 'PATCH' : 'POST',
 			url,
 			...(body ? { body } : {}),
 			ignoreHttpStatusErrors: true,
@@ -85,6 +89,8 @@ export async function changeBookingCalendar(
 			if (status !== 200 || !accepted(envelope) || !accepted(data)) return;
 			const row = bookingCalendar(data);
 			if (!row) return;
+			if (operation === 'updateCalendar')
+				return row.id === id && body && matchesCalendarChanges(data, body) ? row : undefined;
 			if (body)
 				return row.kind === 'ical' && row.feed_backed && row.name === body.name ? row : undefined;
 			return row.id === id ? row : undefined;

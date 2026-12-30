@@ -11,6 +11,16 @@ const flags = new Map([
 	['walkUp', 'walk_up_calendar'],
 ]);
 
+export function zoneName(name: unknown): name is string {
+	if (typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(name.trim())) return false;
+	try {
+		new Intl.DateTimeFormat('en', { timeZone: name.trim() });
+	} catch {
+		return false;
+	}
+	return true;
+}
+
 export function bookingChanges(
 	changes: unknown,
 	zone: unknown,
@@ -33,12 +43,7 @@ export function bookingChanges(
 	}
 	if (zone === 'owner') patch.timezone = null;
 	else if (zone === 'custom') {
-		if (typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(name.trim())) return;
-		try {
-			new Intl.DateTimeFormat('en', { timeZone: name.trim() });
-		} catch {
-			return;
-		}
+		if (!zoneName(name)) return;
 		patch.timezone = name.trim();
 	} else if (zone !== 'keep') return;
 	return Object.keys(patch).length ? patch : undefined;
