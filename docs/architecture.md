@@ -146,7 +146,11 @@ expiry or a success flag for the two HTTP 204 responses, plus the numeric
 plugin reference when available.
 
 Device management uses one Account API credential and one device ID per
-input item. Set Auto Advance, Set Sleep Screen, Set Refresh Interval,
+input item. Use the same operation list for routing and the TypeScript
+type. Keep the requested settings separate from the additional fields
+that must remain unchanged.
+
+Set Auto Advance, Set Sleep Screen, Set Refresh Interval,
 Set Firmware Updates, Update Notifications, Rename and Set Orientation check
 `management.writable_fields` and the applicable model
 limits before sending a single PATCH. Check the returned device ID and

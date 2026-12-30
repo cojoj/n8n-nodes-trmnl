@@ -80,6 +80,28 @@ function setup(parameters, responses = [], options = {}) {
 }
 
 describe('Device management', () => {
+	it('rejects unknown device actions without requesting identification', async () => {
+		for (const operation of [
+			'Identify',
+			'setSleepScreen ',
+			'__proto__',
+			'toString',
+			'constructor',
+			'setFirmware',
+		]) {
+			const t = setup({ ...identify, operation }, [before, queued], { continueOnFail: false });
+			await assert.rejects(t.run, NodeOperationError);
+			assert.deepEqual(t.methods(), []);
+		}
+	});
+	it('checks nonempty firmware pins and keeps verification fields out of writes and receipts', async () => {
+		const pin = { pinned_firmware_version: '1.2.3' };
+		const saved = updated({ ...pin, ota_enabled: false });
+		const t = setup(firmware, [updated(pin), saved, saved], { continueOnFail: false });
+		const [result] = await t.run();
+		assert.deepEqual(t.calls[1].request.body, { ota_enabled: false });
+		assert.deepEqual(result.json.settings, { ota_enabled: false });
+	});
 	it('retains explicit values and discards unrelated controls after save and reload', () => {
 		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
 			for (const parameters of [
@@ -348,7 +370,7 @@ describe('Device management', () => {
 	it('reports malformed capability data as a sanitized API error before any write', async () => {
 		const invalid = [undefined, null, [], 'invalid', {}, { error: secret }];
 		for (const [p, capabilities] of [
-			...[refresh, alerts, rename, rotate, identify].flatMap((p) =>
+			...[refresh, alerts, rename, rotate, advance, firmware, sleepScreen, identify].flatMap((p) =>
 				invalid.map((value) => [p, value]),
 			),
 			[rename, { ...management, writable_fields: ['name', null] }],
@@ -376,7 +398,7 @@ describe('Device management', () => {
 		}
 	});
 	it('reports definite write rejections without suggesting a change or queued screen', async () => {
-		for (const p of [refresh, alerts, rename, rotate, identify]) {
+		for (const p of [refresh, alerts, rename, rotate, advance, firmware, sleepScreen, identify]) {
 			for (const statusCode of [400, 401, 403, 404, 409, 422, 429]) {
 				const rejection = { statusCode, headers: { 'retry-after': '32' }, body: { error: secret } };
 				const { run, methods } = setup(p, [before, rejection]);
