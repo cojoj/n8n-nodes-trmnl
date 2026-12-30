@@ -118,6 +118,11 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (
+		context.resource === 'roomBooking' &&
+		['createCollection', 'updateCollection'].includes(context.operation)
+	)
+		return 'Check the collection type, layout and full list of calendar IDs.';
 	if (context.resource === 'roomBooking' && context.operation === 'updateCalendar')
 		return 'TRMNL rejected the calendar changes. Check the calendar type and selected fields.';
 	if (context.resource === 'roomBooking' && context.operation === 'createCalendar')
@@ -213,6 +218,11 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (
+		context.resource === 'roomBooking' &&
+		['createCollection', 'updateCollection', 'deleteCollection'].includes(context.operation)
+	)
+		return 'TRMNL may have applied the change. Check List Collections before sending another request.';
 	if (
 		context.resource === 'roomBooking' &&
 		['createCalendar', 'deleteCalendar', 'refetchCalendar', 'updateCalendar'].includes(
@@ -547,10 +557,9 @@ function getApiErrorMessage(
 		if (context.resource === 'account' && context.operation === 'getProfile')
 			return 'TRMNL denied access to the profile (HTTP 403). Check profile access for this Account API key.';
 		if ((context.resource === 'app' || context.resource === 'roomBooking') && context.write) {
-			const scope =
-				context.operation === 'uninstall' || context.operation === 'deleteCalendar'
-					? 'delete'
-					: 'apps';
+			const scope = ['uninstall', 'deleteCalendar', 'deleteCollection'].includes(context.operation)
+				? 'delete'
+				: 'apps';
 			return `TRMNL denied the app change (HTTP 403). Check ${scope} access for this Account API key.`;
 		}
 		const capability = !context.write

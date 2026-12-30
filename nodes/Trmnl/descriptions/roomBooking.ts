@@ -1,6 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
 import { bookingSettingsProperties } from './bookingSettings';
+import { bookingCollectionProperties } from './bookingCollection';
 
 export const roomBookingProperties: INodeProperties[] = [
 	{
@@ -17,10 +18,22 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'Create a room booking calendar',
 			},
 			{
+				name: 'Create Collection',
+				value: 'createCollection',
+				description: 'Group calendars for one screen',
+				action: 'Create a room booking collection',
+			},
+			{
 				name: 'Delete Calendar',
 				value: 'deleteCalendar',
 				description: 'Remove an iCal calendar from Room Booking and every assigned device',
 				action: 'Delete a room booking calendar',
+			},
+			{
+				name: 'Delete Collection',
+				value: 'deleteCollection',
+				description: 'Remove a group from all devices while keeping its calendars',
+				action: 'Delete a room booking collection',
 			},
 			{
 				name: 'Get Billing',
@@ -107,6 +120,12 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'Update a room booking calendar',
 			},
 			{
+				name: 'Update Collection',
+				value: 'updateCollection',
+				description: 'Change calendar membership or display settings for a group',
+				action: 'Update a room booking collection',
+			},
+			{
 				name: 'Update Settings',
 				value: 'updateSettings',
 				description: 'Change selected display and booking preferences',
@@ -163,7 +182,12 @@ export const roomBookingProperties: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		displayOptions: { show: { resource: ['roomBooking'], operation: ['listCollectionScreens'] } },
+		displayOptions: {
+			show: {
+				resource: ['roomBooking'],
+				operation: ['listCollectionScreens', 'updateCollection', 'deleteCollection'],
+			},
+		},
 		description: 'Numeric ID from List Collections',
 	},
 	{
@@ -358,4 +382,5 @@ export const roomBookingProperties: INodeProperties[] = [
 			'Whether to change the selected calendar. Changes can replace the source feed or show a booking QR code on assigned screens.',
 	},
 	...bookingSettingsProperties,
+	...bookingCollectionProperties,
 ];

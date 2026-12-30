@@ -263,6 +263,9 @@ match the typed ID on refetch and limit deletion to iCal targets.
 Select calendar changes by provider. Validate all changes before sending
 one PATCH. The response has effective names and time zones. It cannot
 confirm the source of a value after clearing an override.
+Collection updates replace membership only when Calendar IDs is supplied.
+Reject empty and duplicate input sets. Match the complete returned set
+independently of order and verify each other requested field.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.
