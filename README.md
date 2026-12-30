@@ -47,7 +47,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
+| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -85,6 +85,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Plugin Catalog → List Categories                                                     | None                 |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
+| Plugin Setting → Import Files                                                        | `read` and `content` |
 | Save From Device with the default overwrite protection                               | `read` and `content` |
 | Playlist Item → Move, Set Duration, Add to Device and Reorder                        | `read` and `content` |
 | Playlist Item → Set Appearance and Reset Appearance                                  | `read` and `content` |
@@ -245,6 +246,42 @@ Supply a numeric **Plugin Setting ID** from List or a previous installation.
 The node masks **Fields (JSON)** and omits the values and warning text from
 its output. n8n saves literal inputs in the workflow. Use expressions for
 sensitive inputs and protect workflow and execution data.
+
+## Back up and restore plugin files
+
+Use **Plugin Setting** with the **TRMNL Account API** and a numeric
+**Plugin Setting ID**. The backup contains the settings and available
+Liquid files. Back up playlist placement and runtime data separately.
+
+**Protect the backup.** Your `settings.yml` can contain polling headers,
+request bodies, and private URLs. Enable **Confirm Export** only when
+you trust the destination. Restrict access to n8n executions and stored
+files. Never commit a private export to a public repository.
+
+| Operation    | Input or output                                                                  |
+| ------------ | -------------------------------------------------------------------------------- |
+| Get Files    | Returns `id` and a `files` object with UTF-8 text by filename.                   |
+| Import Files | Set **Files (JSON)** to `{{ $json.files }}` from Get Files or supply a file map. |
+
+Use a flat file map. Include `settings.yml`.
+Optional files are `full.liquid`, `half_horizontal.liquid`,
+`half_vertical.liquid`, `quadrant.liquid`, and `shared.liquid`.
+The node limits the total file content to 10 MiB.
+
+Before an import, save a separate backup of the target. Review the
+settings, polling destination and markup. Use only a trusted source.
+Prefer expressions for private input because n8n saves literal inputs
+in the workflow. Select a private plugin you own, enable **Confirm Import**
+and leave **Retry On Fail** off. Each input item updates one target.
+
+The target must allow uploads. The combined size of new and retained
+files must stay within 10 MiB. The node checks the saved settings against
+both the input and the import response. It accepts changes to CRLF line
+endings and the opening YAML document marker. Other changes in formatting
+can cause a verification error. Omitted Liquid files must keep their
+previous content. A successful import returns `id`, `operation`, `success` and
+`fileNames`. If verification fails or the request times out, check
+**Get Files** before you repeat the import.
 
 ## Manage a device
 

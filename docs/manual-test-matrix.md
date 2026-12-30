@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-65 and MT-72 through MT-76. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-65, MT-72 through MT-76, MT-78 and MT-79. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -261,6 +261,21 @@ playlist IDs, order, appearance, schedules, saved playlists and switches.
 3. Use an expression to supply malformed YAML. Check that the syntax
    error omits the input. Verify that blank input fails before HTTP.
 4. Confirm that verification requires no recipe ID and saves no settings.
+
+## Plugin files
+
+Back up plugin settings, both device playlists if present, schedules,
+saved playlists and switches. Use a disposable private plugin. Keep
+exports out of test evidence. Check each confirmation before execution.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-78 | Get Files | Compare the settings and markup with a separate API read. |
+| MT-79 | Import Files | Supply settings and two Liquid files. Verify a settings-only import preserves both sizes. |
+
+Delete the disposable plugin. Check the original plugin settings,
+playlists, order, appearance, schedules, saved playlists and switches.
 
 ## Cleanup
 

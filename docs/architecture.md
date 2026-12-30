@@ -241,6 +241,18 @@ in Get Details. Update Fields returns an acknowledgment with a warning
 count. Some fields are secret. Do not include form values or raw warnings
 in the result or in errors. Do not replay a failed verification.
 
+Plugin Setting file transfers use the Account API. Require a saved
+confirmation for each direction. Exports can contain private polling
+data. Keep source text out of import results and saved errors.
+
+Before import, verify account ownership, upload permission and the
+total size of the new and retained files.
+Disable redirects and reject Retry On Fail. Send one write and read
+the files again with the same credential. Check the returned settings
+YAML against the input and the response. Check all Liquid files,
+including omitted sizes. A successful response does not prove that a
+device rendered the result.
+
 These surfaces are not part of the 1.0 contract:
 
 - Device Display API operations and routes that can advance playlist state

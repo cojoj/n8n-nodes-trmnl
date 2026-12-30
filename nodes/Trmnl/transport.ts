@@ -32,6 +32,7 @@ export type TrmnlApiRequestContext = {
 	write?: boolean;
 	playlistCheck?: 'before' | 'after';
 	pluginPhase?: 'before' | 'write' | 'after';
+	filePhase?: 'export' | 'before' | 'write' | 'after';
 	themePhase?: 'before' | 'write' | 'after';
 	devicePhase?: 'before' | 'write' | 'after';
 };
@@ -298,6 +299,12 @@ function deviceGuidance(
 	return 'The change may have been applied. Check Device Get before another write. Leave Retry On Fail off.';
 }
 
+function fileGuidance(phase: NonNullable<TrmnlApiRequestContext['filePhase']>) {
+	if (phase === 'export') return 'Check the Plugin Setting ID and read access.';
+	if (phase === 'before') return 'No import was sent. Check the target and read access.';
+	return 'The import may have been applied. Check Get Files before repeating it. Leave Retry On Fail off.';
+}
+
 function pluginGuidance(phase: NonNullable<TrmnlApiRequestContext['pluginPhase']>) {
 	return phase === 'before'
 		? 'No plugin change was sent.'
@@ -343,6 +350,19 @@ function getApiErrorMessage(
 			return 'TRMNL denied recipe field verification (HTTP 403). Check Account API permissions.';
 		if (statusCode === 400 || statusCode === 422)
 			return 'TRMNL rejected the custom fields request. Supply the YAML list as text.';
+	}
+
+	if (context.filePhase) {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		const advice = retryAfter ? describeRetryAfter(retryAfter, 'Check the plugin') : '';
+		return (
+			'TRMNL request failed while ' +
+			context.operationLabel +
+			status +
+			'. ' +
+			fileGuidance(context.filePhase) +
+			advice
+		);
 	}
 
 	if (context.pluginPhase) {
@@ -708,7 +728,8 @@ function invalidApiResponse(
 ): NodeApiError {
 	const { itemIndex, operation, operationLabel, resource } = context;
 	let guidance = '';
-	if (context.pluginPhase) guidance = ' ' + pluginGuidance(context.pluginPhase);
+	if (context.filePhase) guidance = ' ' + fileGuidance(context.filePhase);
+	else if (context.pluginPhase) guidance = ' ' + pluginGuidance(context.pluginPhase);
 	else if (context.themePhase) guidance = ' ' + themeGuidance(context.themePhase);
 	else if (context.devicePhase) guidance = ' ' + deviceGuidance(context);
 	else if (context.playlistCheck) guidance = ' ' + playlistCheckGuidance(context.playlistCheck);
