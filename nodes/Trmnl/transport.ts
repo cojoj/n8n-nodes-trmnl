@@ -195,6 +195,11 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (
+		context.resource === 'app' &&
+		(context.operation === 'updateFleetAlerts' || context.operation === 'updateFleetSettings')
+	)
+		return 'TRMNL may have applied the change. Check Get Fleet before retrying.';
 	if (context.resource === 'app')
 		return 'TRMNL may have applied the change. Check List Installations before retrying.';
 	if (context.resource === 'savedPlaylist') {

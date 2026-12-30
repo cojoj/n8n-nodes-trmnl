@@ -450,3 +450,211 @@ describe('Fleet reads', () => {
 		}
 	});
 });
+
+describe('Fleet settings and alert changes', () => {
+	const settings = {
+		resource: 'app',
+		operation: 'updateFleetSettings',
+		appInstallationId: active.id,
+		fleetPlaylistOnly: false,
+		fleetInheritedSettings: ['sleep', 'palette'],
+	};
+	const alerts = {
+		resource: 'app',
+		operation: 'updateFleetAlerts',
+		appInstallationId: active.id,
+		fleetAlertRecipient: 'keep',
+		fleetAlertChanges: { enabled: false },
+	};
+	const email = 'synthetic@example.invalid';
+	const response = {
+		id: active.id,
+		name: 'Fleet',
+		master: null,
+		mirror_count: 0,
+		needs_push_count: 0,
+		overdue_count: 0,
+		inherited_settings: ['palette', 'sleep'],
+		last_pushed_at: null,
+		alerts: { enabled: false, threshold_minutes: 60, email },
+	};
+	it('saves only active controls and requires fixed switches for clearing and routing', () => {
+		for (const key of ['fleetPlaylistOnly', 'fleetAlertRecipient']) {
+			assert.equal(
+				new Trmnl().description.properties.find((p) => p.name === key).noDataExpression,
+				true,
+			);
+		}
+		for (const typeVersion of [1, 1.1, 1.2, 1.3])
+			for (const p of [
+				settings,
+				alerts,
+				{ ...alerts, fleetAlertRecipient: 'custom', fleetAlertEmail: email },
+				{ ...alerts, fleetAlertRecipient: 'owner', fleetAlertChanges: { threshold: 240 } },
+			]) {
+				const node = reloadNode({
+					typeVersion,
+					parameters: {
+						...settings,
+						...alerts,
+						fleetAlertEmail: email,
+						confirmUninstallApp: true,
+						...p,
+					},
+				});
+				assert.deepEqual(node.parameters, p);
+			}
+	});
+	it('sends one PATCH and compares the returned field set regardless of order', async () => {
+		for (const [p, body, data, path] of [
+			[settings, { inherited_settings: ['sleep', 'palette'] }, response, 'settings'],
+			[
+				{ ...settings, fleetPlaylistOnly: true },
+				{ inherited_settings: [] },
+				{ ...response, inherited_settings: [] },
+				'settings',
+			],
+			[alerts, { overdue_alert_enabled: false }, response, 'alerts'],
+			[
+				{
+					...alerts,
+					fleetAlertRecipient: 'custom',
+					fleetAlertEmail: email,
+					fleetAlertChanges: { threshold: 60 },
+				},
+				{ overdue_alert_threshold_minutes: 60, overdue_alert_email: email },
+				response,
+				'alerts',
+			],
+			[
+				{ ...alerts, fleetAlertRecipient: 'owner', fleetAlertChanges: {} },
+				{ overdue_alert_email: null },
+				{ ...response, alerts: { ...response.alerts, email: null } },
+				'alerts',
+			],
+		]) {
+			const t = setup(p, [ok(data)]);
+			assert.deepEqual(await t.run(), [
+				{ json: { success: true, operation: p.operation, id: active.id }, pairedItem: { item: 0 } },
+			]);
+			assert.equal(t.calls.length, 1);
+			const [{ req, auth }] = t.calls;
+			assert.equal(auth, 'trmnlAccountApi');
+			assert.equal(req.method, 'PATCH');
+			assert.equal(req.url, 'https://trmnl.com/api/apps/fleet/' + active.id + '/' + path);
+			assert.deepEqual(req.body, body);
+			assert.equal(req.disableFollowRedirect, true);
+			assert.equal(req.ignoreHttpStatusErrors, true);
+		}
+	});
+	it('rejects invalid updates, implicit clears and automatic retries before sending', async () => {
+		for (const p of [
+			...[[], ['sleep', 'sleep'], ['other'], 'palette', null].map((fleetInheritedSettings) => ({
+				...settings,
+				fleetInheritedSettings,
+			})),
+			{ ...settings, fleetPlaylistOnly: 'true' },
+			{ ...settings, appInstallationId: '../wrong' },
+			...[{}, null, { enabled: 'false' }, { threshold: 120 }, { other: true }].map(
+				(fleetAlertChanges) => ({ ...alerts, fleetAlertChanges }),
+			),
+			{ ...alerts, fleetAlertRecipient: '={{"owner"}}' },
+			...[
+				'',
+				'wrong',
+				'a@example.invalid,b@example.invalid',
+				email + '\ncc:another@example.invalid',
+			].map((fleetAlertEmail) => ({ ...alerts, fleetAlertRecipient: 'custom', fleetAlertEmail })),
+		]) {
+			const t = setup(p);
+			await assert.rejects(t.run, NodeOperationError);
+			assert.equal(t.calls.length, 0);
+		}
+		for (const p of [settings, alerts]) {
+			const t = setup(p);
+			t.context.getNode().retryOnFail = true;
+			await assert.rejects(t.run, /Retry On Fail/);
+			assert.equal(t.calls.length, 0);
+		}
+	});
+	it('never reports a mismatched write as successful or exposes alert addresses', async () => {
+		for (const [p, data] of [
+			[settings, { ...response, id: 'bb000000-1100-4000-8000-000000000001' }],
+			[settings, { ...response, inherited_settings: ['sleep', 'sleep'] }],
+			[settings, { ...response, inherited_settings: ['sleep'] }],
+			[{ ...alerts, fleetAlertChanges: { enabled: true } }, response],
+			[{ ...alerts, fleetAlertChanges: { threshold: 30 } }, response],
+			[{ ...alerts, fleetAlertRecipient: 'owner' }, response],
+			[
+				{ ...alerts, fleetAlertRecipient: 'custom', fleetAlertEmail: 'new@example.invalid' },
+				response,
+			],
+		]) {
+			const t = setup(p, [ok(data)]);
+			await assert.rejects(
+				t.run,
+				(e) =>
+					e instanceof NodeApiError &&
+					e.message.includes('Get Fleet') &&
+					!JSON.stringify({ ...e }).includes('@example.invalid'),
+			);
+			assert.equal(t.calls.length, 1);
+		}
+	});
+	it('skips hidden expressions and sanitizes failures in active fields', async () => {
+		for (const [p, field, data] of [
+			[
+				{ ...settings, fleetPlaylistOnly: true },
+				'fleetInheritedSettings',
+				{ ...response, inherited_settings: [] },
+			],
+			[alerts, 'fleetAlertEmail', response],
+		]) {
+			const t = setup({ ...p }, [ok(data)]);
+			const read = t.context.getNodeParameter;
+			t.context.getNodeParameter = (name, ...args) => {
+				if (name === field) throw new Error(email);
+				return read(name, ...args);
+			};
+			await t.run();
+			Object.assign(t.context.getNode().parameters, {
+				fleetPlaylistOnly: false,
+				fleetAlertRecipient: 'custom',
+			});
+			await assert.rejects(
+				t.run,
+				(e) => e instanceof NodeOperationError && !e.message.includes(email),
+			);
+			assert.equal(t.calls.length, 1);
+		}
+	});
+	it('preserves item pairing and credentials without replaying failed writes', async () => {
+		for (const p of [settings, alerts]) {
+			const t = setup(
+				p,
+				[
+					{ statusCode: 429, headers: { 'retry-after': '7' }, body: { error: email } },
+					ok(response),
+				],
+				{
+					inputItems: [{ json: {} }, { json: {} }],
+					continueOnFail: true,
+					credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+				},
+			);
+			const out = await t.run();
+			assert.deepEqual(
+				t.calls.map((c) => c.key),
+				['first', 'second'],
+			);
+			assert.deepEqual(
+				out.map((r) => r.pairedItem.item),
+				[0, 1],
+			);
+			assert.equal(out[0].json.retryAfter, '7');
+			assert.match(out[0].json.error, /Get Fleet/);
+			assert.equal(out[1].json.success, true);
+			assert.equal(JSON.stringify(out).includes(email), false);
+		}
+	});
+});
