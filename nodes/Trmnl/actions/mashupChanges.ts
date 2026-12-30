@@ -5,6 +5,7 @@ import { nonEmpty } from '../helpers/discovery';
 import { mashupDetails, mashupChanges, verifiesMashup } from '../helpers/mashup';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, nodeForError, requireNumericId } from '../utils';
+import { readMashupForChange } from './playlistReads';
 
 type Operation = 'update' | 'resetHealth';
 
@@ -39,18 +40,7 @@ export async function changeMashup(
 	const credential = await resolveAccountCredential(ctx, itemIndex);
 	const context = { resource: 'mashup', operation, itemIndex, target: 'Mashup' };
 	const read = (phase: 'before' | 'after') =>
-		requestAccountData(
-			ctx,
-			{ method: 'GET', url, ignoreHttpStatusErrors: true },
-			{
-				...context,
-				operationLabel: phase === 'before' ? 'checking the mashup' : 'verifying the mashup change',
-				mashupPhase: phase,
-			},
-			(status, data, body) =>
-				status === 200 && accepted(body) && accepted(data) ? mashupDetails(data, id) : undefined,
-			credential,
-		);
+		readMashupForChange(ctx, id, credential, context, phase);
 	const before = await read('before');
 	if (!reset && version !== before.version)
 		throw fail(

@@ -8,9 +8,10 @@ import {
 	parseAppearance,
 	verifiesAppearance,
 } from '../helpers/appearance';
-import { bulkIds, isDevicePlaylist, playlistTarget, verifiesInsertion } from '../helpers/playlist';
+import { bulkIds, playlistTarget, verifiesInsertion } from '../helpers/playlist';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, nodeForError, requireNumericId, unwrapValidationResult } from '../utils';
+import { readPlaylistForChange } from './playlistReads';
 import { checkAppearance } from './displayCatalog';
 
 type Edit =
@@ -119,22 +120,8 @@ export async function editPlaylist(
 		operationLabel: 'editing the device playlist',
 		write: true,
 	};
-	const read = async (phase: 'before' | 'after') =>
-		requestAccountData(
-			this,
-			{ method: 'GET', url, ignoreHttpStatusErrors: true },
-			{
-				...context,
-				operationLabel: 'checking the device playlist ' + phase + ' the edit',
-				playlistCheck: phase,
-				write: false,
-			},
-			(status, rows, body) =>
-				status === 200 && accepted(body) && isDevicePlaylist(rows, deviceId) && rows.every(accepted)
-					? rows
-					: undefined,
-			credential,
-		);
+	const read = (phase: 'before' | 'after') =>
+		readPlaylistForChange(this, deviceId, credential, context, phase);
 	if ('appearance' in edit)
 		await checkAppearance(this, context, credential, deviceId, edit.appearance);
 	const before = await read('before');
