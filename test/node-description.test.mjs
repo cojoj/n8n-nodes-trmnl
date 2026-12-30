@@ -131,6 +131,7 @@ describe('TRMNL node description', () => {
 			pluginSettingOperation.options.map((option) => option.value),
 			[
 				'clearState',
+				'copy',
 				'enableDebugLogs',
 				'getData',
 				'getDetails',
@@ -147,7 +148,9 @@ describe('TRMNL node description', () => {
 				'restoreMarkupVersion',
 				'startPreview',
 				'startRefresh',
+				'update',
 				'updateData',
+				'updateFields',
 				'writeMarkup',
 			],
 		);

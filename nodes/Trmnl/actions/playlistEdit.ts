@@ -8,7 +8,7 @@ import {
 	parseAppearance,
 	verifiesAppearance,
 } from '../helpers/appearance';
-import { bulkIds, isDevicePlaylist } from '../helpers/playlist';
+import { bulkIds, isDevicePlaylist, verifiesInsertion } from '../helpers/playlist';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, requireNumericId, unwrapValidationResult } from '../utils';
 import { checkAppearance } from './displayCatalog';
@@ -173,8 +173,8 @@ export async function editPlaylist(
 	);
 	// row_order is an internal sort key. The array index is the public position.
 	const after = await read('after');
-	const matchesOrder = (expected: number[], rows = after) =>
-		rows.length === expected.length && rows.every((row, i) => row.id === expected[i]);
+	const matchesOrder = (expected: number[]) =>
+		after.length === expected.length && after.every((row, i) => row.id === expected[i]);
 	const confirmed = () => {
 		switch (edit.operation) {
 			case 'move':
@@ -195,15 +195,12 @@ export async function editPlaylist(
 			case 'reorder':
 				return matchesOrder(edit.playlistItemIds);
 			case 'addToDevice':
-				// TRMNL chooses the insertion point. The original items must keep their order.
 				return (
+					typeof result.id === 'number' &&
 					after.some(
 						(row) => row.id === result.id && row.plugin_setting_id === edit.pluginSettingId,
 					) &&
-					matchesOrder(
-						ids,
-						after.filter((row) => row.id !== result.id),
-					)
+					verifiesInsertion(before, after, result.id)
 				);
 			case 'removeFromDevice':
 				return matchesOrder(ids.filter((id) => id !== edit.playlistItemId));

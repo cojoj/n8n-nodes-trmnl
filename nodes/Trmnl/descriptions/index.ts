@@ -5,6 +5,7 @@ import { deviceProperties } from './device';
 import { discoveryProperties } from './discovery';
 import { markupFields, markupOperation } from './markup';
 import { playlistItemProperties } from './playlistItem';
+import { pluginManagementProperties } from './pluginManagement';
 import { pluginSettingProperties } from './pluginSetting';
 import { privatePluginFields, privatePluginOperation } from './privatePlugin';
 import { savedPlaylistProperties } from './savedPlaylist';
@@ -52,6 +53,7 @@ export const trmnlProperties: INodeProperties[] = [
 	...discoveryProperties,
 	...playlistItemProperties,
 	...pluginSettingProperties,
+	...pluginManagementProperties,
 	...savedPlaylistProperties,
 	...userThemeProperties,
 	{

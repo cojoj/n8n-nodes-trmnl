@@ -21,6 +21,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Clear plugin setting state',
 			},
 			{
+				name: 'Copy',
+				value: 'copy',
+				description: 'Create a new instance with the same settings and markup',
+				action: 'Copy a plugin setting',
+			},
+			{
 				name: 'Enable Debug Logs',
 				value: 'enableDebugLogs',
 				description: 'Record private plugin fetch requests and responses for 24 hours',
@@ -118,10 +124,22 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Start a plugin setting refresh',
 			},
 			{
+				name: 'Update',
+				value: 'update',
+				description: 'Change the name, description, refresh interval or email notifications',
+				action: 'Update a plugin setting',
+			},
+			{
 				name: 'Update Data',
 				value: 'updateData',
 				description: 'Submit Account API data to a supported Plugin Setting',
 				action: 'Update plugin setting data',
+			},
+			{
+				name: 'Update Fields',
+				value: 'updateFields',
+				description: 'Set plugin form fields by keyname',
+				action: 'Update plugin setting fields',
 			},
 			{
 				name: 'Write Markup',
@@ -200,8 +218,13 @@ export const pluginSettingProperties: INodeProperties[] = [
 		default: '',
 		required: true,
 		placeholder: '123',
-		displayOptions: { show: { resource: ['pluginSetting'], operation: ['getTimeline'] } },
-		description: 'Numeric ID returned by Plugin Setting List. The timeline requires a numeric ID.',
+		displayOptions: {
+			show: {
+				resource: ['pluginSetting'],
+				operation: ['getTimeline', 'copy', 'update', 'updateFields'],
+			},
+		},
+		description: 'Numeric ID returned by Plugin Setting List',
 	},
 	{
 		displayName:

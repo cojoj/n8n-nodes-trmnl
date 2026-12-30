@@ -30,6 +30,19 @@ export function isDevicePlaylist(
 	return true;
 }
 
+// TRMNL chooses the insertion point. Check the original rows in display order.
+export function verifiesInsertion(before: IDataObject[], after: IDataObject[], addedId: number) {
+	if (after.length !== before.length + 1) return false;
+	const remaining = after.filter((row) => row.id !== addedId);
+	return (
+		remaining.length === before.length &&
+		before.every(
+			(row, i) =>
+				row.id === remaining[i].id && row.plugin_setting_id === remaining[i].plugin_setting_id,
+		)
+	);
+}
+
 export function isTime(value: unknown): value is string {
 	return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }

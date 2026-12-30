@@ -139,22 +139,21 @@ export async function discovery(
 	}
 
 	if (operation === 'get') {
-		const raw = param(plugin ? 'catalogPluginId' : 'recipeId');
-		const key = typeof raw === 'string' ? raw.trim() : '';
-		// A keyname occupies one fixed path segment. Numeric inputs always use ID validation.
-		const targetId =
-			plugin && /^[a-zA-Z0-9_-]+$/.test(key) && /[a-zA-Z_]/.test(key)
-				? key
-				: requireNumericId(
-						ctx,
-						itemIndex,
-						plugin ? 'Plugin ID (or supply a keyname)' : 'Recipe ID',
-						raw,
-					);
+		const targetId = plugin
+			? catalogSelector(ctx, itemIndex, param('catalogPluginId'))
+			: requireNumericId(ctx, itemIndex, 'Recipe ID', param('recipeId'));
 		return await get(base + '/' + targetId, 'reading a ' + target, (data) => {
 			const result = catalogItem(resource, data, targetId);
 			return result ? [result] : undefined;
 		});
 	}
 	throw fail('Select a supported discovery operation.');
+}
+
+export function catalogSelector(ctx: IExecuteFunctions, itemIndex: number, raw: unknown) {
+	const key = typeof raw === 'string' ? raw.trim() : '';
+	// A keyname occupies one fixed path segment. Numeric inputs always use ID validation.
+	return /^[a-zA-Z0-9_-]+$/.test(key) && /[a-zA-Z_]/.test(key)
+		? key
+		: requireNumericId(ctx, itemIndex, 'Plugin ID (or supply a keyname)', raw);
 }
