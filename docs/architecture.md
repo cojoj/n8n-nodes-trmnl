@@ -397,6 +397,13 @@ setting ID and one request without a body. Accept only HTTP 202 with
 `generating` for generation and an empty HTTP 204 for removal. A job
 can already be in progress. Do not promise completion or a new job.
 
+Upload Image uses a numeric setting ID and one Account API request.
+Require saved confirmation and disable retries. Check the input size
+before and after reading the binary field. Identify PNG, JPEG and WebP
+from their bytes. TRMNL decodes the image and checks the device limits.
+Send only the base64 data. Omit the response message and image bytes
+from the receipt. An acknowledgment confirms acceptance only.
+
 Plugin Setting file transfers use the Account API. Require a saved
 confirmation for each direction. Exports can contain private polling
 data. Keep source text out of import results and saved errors. Read ZIPs

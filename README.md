@@ -53,7 +53,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
 | TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, Get Connect URL, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
-| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Delete, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, Remove Transform, Generate Featured Image, Remove Featured Image, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
+| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Delete, Get Files, Import Files, Download Archive, Upload Archive, Upload Image, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, Remove Transform, Generate Featured Image, Remove Featured Image, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -103,6 +103,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Plugin Setting → Delete                                                              | `read` and `delete`  |
 | Plugin Setting → Remove Transform                                                    | `read` and `content` |
 | Plugin Setting → Generate Featured Image and Remove Featured Image                   | `content`            |
+| Plugin Setting → Upload Image                                                        | `content`            |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
 | Save From Device with the default overwrite protection                               | `read` and `content` |
 | Playlist Item → Move, Set Duration, Add to Device, Duplicate and Reorder             | `read` and `content` |
@@ -1155,6 +1156,26 @@ Markup** and the size `transform_js` first. Use the numeric ID from
 **List**, enable **Confirm Remove Transform** and leave **Retry On Fail**
 off. The node checks for a script before deletion and verifies its
 removal. If a check fails, inspect the script in TRMNL before you retry.
+
+### Send a screen image
+
+Use **Plugin Setting → Upload Image** with the native **Webhook Image**
+plugin. Select its numeric **Plugin Setting ID** from **List**. This
+operation uses the Account API. A Private Plugin with the Webhook
+strategy accepts merge variables and uses a different operation.
+
+1. Put a PNG, JPEG or WebP in the input item's binary field. For a URL,
+   download the file in a preceding node. Set **Input Binary Field** to
+   the field name. The default is `data`.
+2. Check the target model's dimensions, color depth and size limit.
+   The node accepts up to 10 MiB. The device can have a lower limit.
+3. Check all devices that use this setting. Enable **Confirm Image
+   Upload** and leave **Retry On Fail** off. Each input sends one image.
+
+The receipt includes `id`, `operation` and `success`. TRMNL can also
+return `next_check_in_at` and `following_check_in_at`. These are
+estimates. Check the device to confirm display. If a request times out,
+check the plugin before you repeat the upload.
 
 ### Change the featured image
 

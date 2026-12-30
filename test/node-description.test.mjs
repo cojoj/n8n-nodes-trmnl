@@ -180,6 +180,7 @@ describe('TRMNL node description', () => {
 				'updateData',
 				'updateFields',
 				'uploadArchive',
+				'uploadImage',
 				'writeMarkup',
 			],
 		);

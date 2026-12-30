@@ -115,6 +115,8 @@ function getNetworkErrorCode(error: unknown): string | undefined {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.operation === 'uploadImage')
+		return 'Check the Webhook Image plugin, file format, dimensions, color depth and device size limit.';
 	if (context.operation === 'removeFeaturedImage')
 		return 'There is no featured image to remove. Check the plugin and wait for any active render to finish.';
 	if (
@@ -217,6 +219,8 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.operation === 'uploadImage')
+		return 'The upload may have succeeded. Check the Webhook Image plugin before sending another image. Leave Retry On Fail off.';
 	if (context.operation === 'generateFeaturedImage' || context.operation === 'removeFeaturedImage')
 		return 'Check the featured image in TRMNL and wait for any active render before another request.';
 	if (
@@ -507,6 +511,7 @@ function getApiErrorMessage(
 				'resetHealth',
 				'generateFeaturedImage',
 				'removeFeaturedImage',
+				'uploadImage',
 			].includes(context.operation)
 		) {
 			retryGuidance = ' Leave Retry On Fail off. Check the plugin before sending another request.';
