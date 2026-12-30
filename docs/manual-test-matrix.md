@@ -322,6 +322,20 @@ Use the Account API. Compare the output with separate authenticated reads.
 | MT-106 | App → Push Fleet Device | Use a disposable fleet and an owned device outside the fleet. Verify that TRMNL rejects it without a broadcast. Test a successful copy only with a disposable receiving device and a complete backup. |
 | MT-107 | App → Push Fleet | Verify rejection without a master. With a disposable fleet containing a master and zero mirrors, check queue acknowledgment separately from display delivery. Clean up per MT-105. |
 
+## Room Booking
+
+Use a disposable Room Booking installation with no connected accounts,
+subscription, calendars or devices. Back up apps, devices and playlists
+first. Compare each result with an independent authenticated read. Uninstall
+only the test installation and verify the original state afterwards.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-108 | Room Booking → Get Summary | Match the installation UUID, connected accounts, counts, devices and billing flags. Check that the billing URL is absent. |
+| MT-109 | Room Booking → Get Billing | Match the prices, trial length and billable count. Check for a null subscription and no checkout or portal URL. |
+| MT-110 | Room Booking → Get Settings | Match time zone, time format, booking window and all display, logo and booking flags. |
+
 ## Author analytics
 
 Use the Account API. Do not copy search text or account statistics into test logs.

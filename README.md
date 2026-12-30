@@ -51,6 +51,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -67,7 +68,7 @@ examine the possible side effects. Leave it off for **Start Refresh** and
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
   A developer license is required. Use this key for Account, App, Author, Markup Render, Device,
-  Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
+  Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, Room Booking, and
   compatible Plugin Setting operations. Platform and firmware lookups,
   List Models, List Palettes and List Categories are public. Use Private Plugin
   Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
@@ -221,6 +222,19 @@ Use the same Fleet installation ID. Leave **Retry On Fail** off. Check
 
 Both operations check the returned fleet and report `success`,
 `operation` and `id`. Protect workflows containing a literal address.
+
+## Inspect Room Booking
+
+Use the **TRMNL Account API** with `read`. Find the `room_booking` entry in
+**App → List Installations** and pass its `id` to **Installation ID**.
+
+- **Get Summary** returns counts of connected accounts, calendars, collections
+  and sync errors, plus assigned device IDs and subscription status.
+- **Get Billing** returns prices per calendar, the billable count, trial
+  length, grace period and subscription details. Manage payments in TRMNL.
+  The node omits payment links and subscription IDs.
+- **Get Settings** returns booking and display preferences. A null
+  `time_format` means TRMNL chooses the format using the time zone.
 
 ## Check plugin analytics and demand
 
