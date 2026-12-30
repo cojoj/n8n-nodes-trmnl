@@ -339,6 +339,10 @@ only the test installation and verify the original state afterwards.
 | MT-112 | Room Booking → List Collections | Compare membership and layout for a disposable group containing the test feed. Delete the group before deleting the calendar. |
 | MT-113 | Room Booking → List Integrations | Compare with an independent read. An empty installation emits no items. Use fixtures to verify that emails and labels stay private. |
 | MT-114 | Room Booking → Update Settings | Save the original settings. Change display preferences, window and time zone without opening public bookings. Compare all fields independently. Restore and verify before uninstalling. |
+| MT-115 | Room Booking → Upload Logo | Start with no logos. Upload a test image from an n8n binary field. Verify the standard flag and unchanged display options. |
+| MT-116 | Room Booking → Upload Color Logo | Verify the color flag or a 422 on an ineligible account. Check the standard flag separately. |
+| MT-117 | Room Booking → Remove Color Logo | Remove only the test color logo and verify the standard flag stays set. |
+| MT-118 | Room Booking → Remove Logo | Check the warning about both logos. Remove the test logos and verify both flags are false before uninstalling. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

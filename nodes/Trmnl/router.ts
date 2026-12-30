@@ -3,6 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { getProfile } from './actions/account';
 import { changeAppInstallation, listApps } from './actions/app';
+import { changeBookingLogo } from './actions/bookingLogo';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { readAuthor } from './actions/author';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
@@ -106,6 +107,14 @@ async function routeJsonOperation(
 		return readRoomBooking(this, itemIndex, operation);
 	if (resource === 'roomBooking' && operation === 'updateSettings')
 		return [await updateBookingSettings(this, itemIndex)];
+	if (
+		resource === 'roomBooking' &&
+		(operation === 'uploadLogo' ||
+			operation === 'uploadColorLogo' ||
+			operation === 'removeLogo' ||
+			operation === 'removeColorLogo')
+	)
+		return [await changeBookingLogo(this, itemIndex, operation)];
 	if (resource === 'account' && operation === 'getProfile')
 		return [await getProfile(this, itemIndex)];
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
