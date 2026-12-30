@@ -8,6 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
+import { changeFailure, changeGuidance, describeRetryAfter } from './helpers/changeErrors';
 import { accepted, nodeForError } from './utils';
 
 const TRMNL_ACCOUNT_API_BASE_URL = 'https://trmnl.com';
@@ -110,12 +111,6 @@ function getNetworkErrorCode(error: unknown): string | undefined {
 	const code = asRecord(error)?.code;
 
 	return typeof code === 'string' && NETWORK_ERROR_CODES.has(code) ? code : undefined;
-}
-
-function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
-	return /^\d+$/.test(retryAfter)
-		? ` ${action} after ${retryAfter} seconds, as directed by the Retry-After header.`
-		: ` ${action} at or after ${retryAfter}, as directed by the Retry-After header.`;
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
@@ -324,60 +319,6 @@ function isPlaylistNameCheck(
 	);
 }
 
-function themeGuidance(phase: 'before' | 'write' | 'after', status?: number) {
-	if (phase === 'before') return 'No theme write was sent for this item. Leave Retry On Fail off.';
-	if (
-		phase === 'write' &&
-		status !== undefined &&
-		[400, 401, 403, 404, 405, 409, 412, 413, 415, 422, 429].includes(status)
-	)
-		return 'TRMNL rejected the theme change. Leave Retry On Fail off.';
-	return 'The change may have been applied. Check User Theme List and Get before another write. Leave Retry On Fail off.';
-}
-
-function deviceGuidance(
-	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,
-	statusCode?: number,
-) {
-	if (context.devicePhase === 'before') return 'No device write was sent for this item.';
-	// A rejected verification read says nothing about the previous write.
-	// Keep ambiguous outcomes (including HTTP 408) separate from explicit refusals.
-	if (
-		context.devicePhase === 'write' &&
-		statusCode !== undefined &&
-		[400, 401, 403, 404, 405, 409, 412, 413, 415, 422, 429].includes(statusCode)
-	)
-		return context.operation === 'identify'
-			? 'TRMNL rejected the identification request. Leave Retry On Fail off.'
-			: 'TRMNL rejected the device update. Leave Retry On Fail off.';
-	if (context.operation === 'identify')
-		return 'Identification may already be queued. Leave Retry On Fail off.';
-	return 'The change may have been applied. Check Device Get before another write. Leave Retry On Fail off.';
-}
-
-function fileGuidance(phase: NonNullable<TrmnlApiRequestContext['filePhase']>) {
-	if (phase === 'export') return 'Check the Plugin Setting ID and read access.';
-	if (phase === 'before') return 'No import was sent. Check the target and read access.';
-	return 'The import may have been applied. Check Get Files before repeating it. Leave Retry On Fail off.';
-}
-
-function pluginGuidance({
-	pluginPhase,
-	operation,
-}: Pick<TrmnlApiRequestContext, 'pluginPhase' | 'operation'>) {
-	if (pluginPhase === 'before') return 'No plugin change was sent.';
-	if (operation === 'removeTransform')
-		return 'The transform may have been removed. Check the script in TRMNL before repeating it. Leave Retry On Fail off.';
-	return operation === 'delete'
-		? 'The plugin may have been deleted. Check Plugin Setting List and affected playlists before repeating it. Leave Retry On Fail off.'
-		: 'The plugin change may have been applied. Check Plugin Setting List and Get Details before repeating it. Leave Retry On Fail off.';
-}
-
-function profileGuidance(phase: NonNullable<TrmnlApiRequestContext['profilePhase']>) {
-	if (phase === 'before') return 'No profile update was sent.';
-	return 'The profile may have changed. Check Get Profile before repeating it. Leave Retry On Fail off.';
-}
-
 function getApiErrorMessage(
 	context: TrmnlApiRequestContext,
 	statusCode: number | undefined,
@@ -423,104 +364,8 @@ function getApiErrorMessage(
 			return 'TRMNL rejected the custom fields request. Supply the YAML list as text.';
 	}
 
-	if (context.filePhase) {
-		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
-		const advice = retryAfter ? describeRetryAfter(retryAfter, 'Check the plugin') : '';
-		return (
-			'TRMNL request failed while ' +
-			context.operationLabel +
-			status +
-			'. ' +
-			fileGuidance(context.filePhase) +
-			advice
-		);
-	}
-
-	if (context.profilePhase) {
-		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
-		let advice = '';
-		if (statusCode === 401 || statusCode === 403)
-			advice = ' Check profile access for this Account API key.';
-		if (statusCode === 422) advice = ' Check the selected values in TRMNL.';
-		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the profile');
-		return (
-			'TRMNL request failed while ' +
-			context.operationLabel +
-			status +
-			'.' +
-			advice +
-			' ' +
-			profileGuidance(context.profilePhase)
-		);
-	}
-
-	if (context.pluginPhase) {
-		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
-		let advice = '';
-		if (statusCode === 401 || statusCode === 403)
-			advice =
-				context.operation === 'delete'
-					? ' Check read and delete access for this account and target.'
-					: ' Check read and content access for this account and target.';
-		if (statusCode === 422)
-			advice =
-				context.operation === 'removeTransform'
-					? ' Check that the private plugin can be saved.'
-					: ' Check the selected plugin and field values.';
-		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the plugin');
-		return (
-			'TRMNL request failed while ' +
-			context.operationLabel +
-			status +
-			'.' +
-			advice +
-			' ' +
-			pluginGuidance(context)
-		);
-	}
-
-	if (context.themePhase) {
-		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
-		let advice = '';
-		if (statusCode === 401 || statusCode === 403)
-			advice = ' Check Account API access to user themes.';
-		if (statusCode === 404) advice = ' Check the theme ID.';
-		if (statusCode === 422)
-			advice =
-				context.operation === 'import'
-					? ' Check the share token and unique name.'
-					: ' Check the theme name and settings.';
-		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the theme');
-		return (
-			'TRMNL request failed while ' +
-			context.operationLabel +
-			status +
-			'.' +
-			advice +
-			' ' +
-			themeGuidance(context.themePhase, statusCode)
-		);
-	}
-
-	if (context.devicePhase) {
-		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
-		let advice = '';
-		if (statusCode === 403)
-			advice = ' Check ' + (context.write ? 'devices' : 'read') + ' access to this device.';
-		if (statusCode === 401) advice = ' Check the Account API credential.';
-		if (statusCode === 404) advice = ' Check the device ID.';
-		if (statusCode === 429 && retryAfter)
-			advice = describeRetryAfter(retryAfter, 'Check the device');
-		return (
-			'TRMNL request failed while ' +
-			context.operationLabel +
-			status +
-			'.' +
-			advice +
-			' ' +
-			deviceGuidance(context, statusCode)
-		);
-	}
+	const failure = changeFailure(context, statusCode, retryAfter);
+	if (failure) return failure;
 
 	if (context.playlistCheck) {
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
@@ -849,11 +694,8 @@ function invalidApiResponse(
 ): NodeApiError {
 	const { itemIndex, operation, operationLabel, resource } = context;
 	let guidance = '';
-	if (context.filePhase) guidance = ' ' + fileGuidance(context.filePhase);
-	else if (context.pluginPhase) guidance = ' ' + pluginGuidance(context);
-	else if (context.profilePhase) guidance = ' ' + profileGuidance(context.profilePhase);
-	else if (context.themePhase) guidance = ' ' + themeGuidance(context.themePhase);
-	else if (context.devicePhase) guidance = ' ' + deviceGuidance(context);
+	const change = changeGuidance(context);
+	if (change) guidance = ' ' + change;
 	else if (context.playlistCheck) guidance = ' ' + playlistCheckGuidance(context.playlistCheck);
 	else if (isPlaylistNameCheck(context)) guidance = SAVE_NOT_SENT;
 	else if (context.write) guidance = ' ' + writeGuidance(context);
