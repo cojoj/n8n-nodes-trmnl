@@ -1,0 +1,113 @@
+import type { INodeProperties } from 'n8n-workflow';
+
+export const accountProperties: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['account'] } },
+		options: [
+			{
+				name: 'Get Profile',
+				value: 'getProfile',
+				description: 'Read the current account ID, locale, time zone and display settings',
+				action: 'Get an account profile',
+			},
+			{
+				name: 'Update Profile',
+				value: 'updateProfile',
+				description: 'Change selected account settings and verify the saved profile',
+				action: 'Update an account profile',
+			},
+		],
+		default: 'getProfile',
+	},
+	{
+		displayName: 'Include Personal Data',
+		name: 'includeProfileDetails',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['account'], operation: ['getProfile'] } },
+		description:
+			'Whether to include the account name, personal names and email addresses. Protect saved executions.',
+	},
+	{
+		displayName: 'Expected Account ID',
+		name: 'expectedAccountId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: { resource: ['account'], operation: ['updateProfile'] } },
+		description: 'Numeric ID from Get Profile. The credential must belong to this account.',
+	},
+	{
+		displayName: 'Profile Changes',
+		name: 'profileChanges',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['account'], operation: ['updateProfile'] } },
+		options: [
+			{
+				displayName: 'Account Name',
+				name: 'account_name',
+				type: 'string',
+				default: '',
+				description: 'Display name for this account',
+			},
+			{
+				displayName: 'Clear Account Name',
+				name: 'clearAccountName',
+				type: 'boolean',
+				default: false,
+				noDataExpression: true,
+				description: 'Whether to remove the account name',
+			},
+			{
+				displayName: 'Clear Notification Email',
+				name: 'clearNotificationEmail',
+				type: 'boolean',
+				default: false,
+				noDataExpression: true,
+				description: 'Whether to remove the low battery notification email address',
+			},
+			{ displayName: 'First Name', name: 'first_name', type: 'string', default: '' },
+			{ displayName: 'Last Name', name: 'last_name', type: 'string', default: '' },
+			{ displayName: 'Locale', name: 'locale', type: 'string', default: '', placeholder: 'en' },
+			{
+				displayName: 'Low Battery Notification Email',
+				name: 'low_battery_notification_email',
+				type: 'string',
+				default: '',
+				description: 'Address for low battery alerts. Check the recipient before saving.',
+			},
+			{
+				displayName: 'Time Zone',
+				name: 'time_zone',
+				type: 'string',
+				default: '',
+				placeholder: 'Europe/London',
+				description: 'IANA or Rails time zone name',
+			},
+			{
+				displayName: 'Title Bar Enabled',
+				name: 'title_bar_enabled',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to show the title bar on every screen',
+			},
+		],
+	},
+	{
+		displayName: 'Confirm Profile Update',
+		name: 'confirmProfileUpdate',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['account'], operation: ['updateProfile'] } },
+		description:
+			'Whether to update the selected account fields for each input item. Changes can affect all screens and low battery alerts.',
+	},
+];

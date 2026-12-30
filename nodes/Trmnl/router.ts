@@ -1,7 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { getProfile } from './actions/account';
+import { getProfile, updateProfile } from './actions/account';
 import { changeAppInstallation, listApps } from './actions/app';
 import { changeFeaturedImage } from './actions/featuredImage';
 import { changeBookingLogo } from './actions/bookingLogo';
@@ -151,6 +151,8 @@ async function routeJsonOperation(
 		return [await changeBookingLogo(this, itemIndex, operation)];
 	if (resource === 'account' && operation === 'getProfile')
 		return [await getProfile(this, itemIndex)];
+	if (resource === 'account' && operation === 'updateProfile')
+		return [await updateProfile(this, itemIndex)];
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
 		return listApps(this, itemIndex, operation);
 	if (resource === 'app' && (operation === 'addFleetDevice' || operation === 'removeFleetDevice'))

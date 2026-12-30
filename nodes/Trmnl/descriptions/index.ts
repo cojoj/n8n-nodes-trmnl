@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { accountProperties } from './account';
 import { appProperties } from './app';
 import { asyncPollingProperties } from './asyncPolling';
 import { authorProperties } from './author';
@@ -56,32 +57,7 @@ const resourceProperty: INodeProperties = {
 
 export const trmnlProperties: INodeProperties[] = [
 	resourceProperty,
-	{
-		displayName: 'Operation',
-		name: 'operation',
-		type: 'options',
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['account'] } },
-		options: [
-			{
-				name: 'Get Profile',
-				value: 'getProfile',
-				description: 'Read the current account ID, locale, time zone and display settings',
-				action: 'Get an account profile',
-			},
-		],
-		default: 'getProfile',
-	},
-	{
-		displayName: 'Include Personal Data',
-		name: 'includeProfileDetails',
-		type: 'boolean',
-		default: false,
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['account'], operation: ['getProfile'] } },
-		description:
-			'Whether to include the account name, personal names and email addresses. Protect saved executions.',
-	},
+	...accountProperties,
 	...appProperties,
 	...asyncPollingProperties,
 	...authorProperties,
