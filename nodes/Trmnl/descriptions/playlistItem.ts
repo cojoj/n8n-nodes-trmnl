@@ -28,6 +28,12 @@ export const playlistItemProperties: INodeProperties[] = [
 				action: 'Clear a playlist item schedule',
 			},
 			{
+				name: 'Duplicate',
+				value: 'duplicate',
+				description: 'Copy the plugin setting or mashup and add the copy to the same device',
+				action: 'Duplicate a playlist item',
+			},
+			{
 				name: 'Get Schedule',
 				value: 'getSchedule',
 				description: 'Read weekly times, date restrictions and priority for one playlist item',
@@ -113,6 +119,7 @@ export const playlistItemProperties: INodeProperties[] = [
 				resource: ['playlistItem'],
 				operation: [
 					'addToDevice',
+					'duplicate',
 					'listByDevice',
 					'move',
 					'removeFromDevice',
@@ -138,6 +145,7 @@ export const playlistItemProperties: INodeProperties[] = [
 				resource: ['playlistItem'],
 				operation: [
 					'clearSchedule',
+					'duplicate',
 					'getSchedule',
 					'move',
 					'removeFromDevice',
@@ -278,6 +286,23 @@ export const playlistItemProperties: INodeProperties[] = [
 		type: 'notice',
 		default: '',
 		displayOptions: { show: { resource: ['playlistItem'], operation: ['reorder'] } },
+	},
+	{
+		displayName:
+			'Each input creates a new plugin setting or mashup on this device. The copy can be visible even when the original is hidden.',
+		name: 'duplicateItemNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['duplicate'] } },
+	},
+	{
+		displayName: 'Confirm Duplication',
+		name: 'confirmDuplicateItem',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['playlistItem'], operation: ['duplicate'] } },
+		description: 'Whether to create a copy on the selected device for each input item',
 	},
 	{
 		displayName: 'Confirm Removal',

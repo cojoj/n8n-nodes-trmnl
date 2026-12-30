@@ -30,15 +30,39 @@ export function isDevicePlaylist(
 	return true;
 }
 
+// The source and its copy must each point to exactly one installation or mashup.
+export function playlistTarget(row: IDataObject) {
+	const setting = row.plugin_setting_id;
+	const mashup = row.mashup_id;
+	if (
+		row.plugin_setting != null &&
+		(!isObject(row.plugin_setting) ||
+			(row.plugin_setting.id !== undefined && row.plugin_setting.id !== setting))
+	)
+		return;
+	if (typeof setting === 'number' && Number.isSafeInteger(setting) && setting > 0 && mashup == null)
+		return { key: 'plugin_setting_id', id: setting } as const;
+	if (typeof mashup === 'number' && Number.isSafeInteger(mashup) && mashup > 0 && setting == null)
+		return { key: 'mashup_id', id: mashup } as const;
+	return;
+}
+
 // TRMNL chooses the insertion point. Check the original rows in display order.
-export function verifiesInsertion(before: IDataObject[], after: IDataObject[], addedId: number) {
+export function verifiesInsertion(
+	before: IDataObject[],
+	after: IDataObject[],
+	addedId: number,
+	additionalFields: string[] = [],
+) {
 	if (after.length !== before.length + 1) return false;
 	const remaining = after.filter((row) => row.id !== addedId);
 	return (
 		remaining.length === before.length &&
 		before.every(
 			(row, i) =>
-				row.id === remaining[i].id && row.plugin_setting_id === remaining[i].plugin_setting_id,
+				row.id === remaining[i].id &&
+				row.plugin_setting_id === remaining[i].plugin_setting_id &&
+				additionalFields.every((field) => row[field] === remaining[i][field]),
 		)
 	);
 }

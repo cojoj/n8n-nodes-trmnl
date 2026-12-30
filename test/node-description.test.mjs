@@ -120,6 +120,7 @@ describe('TRMNL node description', () => {
 			[
 				'addToDevice',
 				'clearSchedule',
+				'duplicate',
 				'getSchedule',
 				'list',
 				'listByDevice',
@@ -195,6 +196,7 @@ describe('TRMNL node description', () => {
 		assert.equal(playlistItemId.noDataExpression, undefined);
 		assert.deepEqual(playlistItemId.displayOptions?.show?.operation, [
 			'clearSchedule',
+			'duplicate',
 			'getSchedule',
 			'move',
 			'removeFromDevice',

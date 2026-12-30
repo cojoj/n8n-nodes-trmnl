@@ -652,6 +652,7 @@ function getApiErrorMessage(
 						'setDuration',
 						'reorder',
 						'addToDevice',
+						'duplicate',
 						'removeFromDevice',
 						'setAppearance',
 						'resetAppearance',
