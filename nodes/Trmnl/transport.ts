@@ -503,6 +503,8 @@ function getApiErrorMessage(
 		}
 		if (context.resource === 'playlistItem' && context.operation === 'removeFromDevice')
 			return 'TRMNL denied playlist item removal (HTTP 403). Check delete access and device permissions.';
+		if (context.resource === 'account' && context.operation === 'getProfile')
+			return 'TRMNL denied access to the profile (HTTP 403). Check profile access for this Account API key.';
 		const capability = !context.write
 			? 'read'
 			: context.resource === 'device'

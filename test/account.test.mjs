@@ -54,6 +54,18 @@ describe('Account profile', () => {
 			);
 		}
 	});
+	it('identifies the profile permission without returning the rejected response', async () => {
+		const t = setup(
+			profile,
+			{ statusCode: 403, body: { error: echoed } },
+			{ continueOnFail: true },
+		);
+		const [row] = await t.run();
+		assert.equal(row.json.statusCode, 403);
+		assert.match(row.json.error, /profile access/);
+		assert.equal(JSON.stringify(row).includes(echoed), false);
+		assert.equal(t.requests.length, 1);
+	});
 	it('requests only the authenticated profile without redirects', async () => {
 		const t = setup(profile, ok(user));
 		await t.run();
