@@ -191,6 +191,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Upload a plugin setting archive',
 			},
 			{
+				name: 'Upload Image',
+				value: 'uploadImage',
+				description: 'Send a PNG, JPEG or WebP to the Webhook Image plugin',
+				action: 'Upload an image to a plugin setting',
+			},
+			{
 				name: 'Write Markup',
 				value: 'writeMarkup',
 				description: 'Save Liquid markup for a Plugin Setting size',
@@ -283,10 +289,31 @@ export const pluginSettingProperties: INodeProperties[] = [
 					'getFiles',
 					'importFiles',
 					'uploadArchive',
+					'uploadImage',
 				],
 			},
 		},
 		description: 'Numeric ID returned by Plugin Setting List',
+	},
+	{
+		displayName: 'Input Binary Field',
+		name: 'imageBinaryProperty',
+		type: 'string',
+		required: true,
+		default: 'data',
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['uploadImage'] } },
+		description:
+			'Name of the binary field with the PNG, JPEG or WebP image. Check device limits before upload.',
+	},
+	{
+		displayName: 'Confirm Image Upload',
+		name: 'confirmUploadImage',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['uploadImage'] } },
+		description:
+			'Whether to send each input image to the selected Webhook Image plugin. The image can appear on multiple devices.',
 	},
 	{
 		displayName:
