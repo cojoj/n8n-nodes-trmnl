@@ -44,7 +44,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Push Fleet, Push Fleet Device, Remove Fleet Device, Remove Fleet Master, Set Fleet Master, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
-| TRMNL | Mashup | Get, Get Timeline, Reset Health, Update |
+| TRMNL | Mashup | Create, Get, Get Timeline, Reset Health, Update |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Duplicate, Reorder, Remove From Device, Set Appearance, Reset Appearance |
@@ -701,6 +701,44 @@ page or its cursor. It also fails if TRMNL returns an empty page with
 A gap is a period with no scheduled item. Days run from Sunday (0) to
 Saturday (6). Each window gives the start and end minutes from midnight
 in the account time zone. The end minute is inclusive.
+
+## Add a mashup to a device
+
+Use **Device → Get** and check `mashup_layouts` for the target device.
+Use **Mashup → Create** with read and content access. Enter the numeric
+**Device ID**. Set **Mashup Layout** to a JSON object. Use plugin setting
+IDs from your account. This example fills the left position and leaves
+the right position empty.
+
+```json
+{ "layout": "1Lx1R", "contents": { "a": 123 }, "text_scales": { "a": "large" } }
+```
+
+For `3x3`, supply `grid_config`. Each cell has a unique position
+(`pos`, a through i), a starting column and row (`col` and `row`,
+1 through 3) and positive column and row spans (`cs` and `rs`).
+Keep cells inside the grid. Do not overlap cells.
+
+```json
+{
+	"layout": "3x3",
+	"contents": { "a": 123, "b": 456 },
+	"grid_config": [
+		{ "pos": "a", "col": 1, "row": 1, "cs": 1, "rs": 3 },
+		{ "pos": "b", "col": 2, "row": 1, "cs": 2, "rs": 3 }
+	]
+}
+```
+
+Confirm creation only once per intended item. Leave **Retry On Fail**
+off. **The new item can be visible immediately.** Check **Playlist Item
+→ List by Device** before you repeat a failed request. The result gives
+the device ID, playlist item ID, visibility, `mashupId` and `version`.
+
+The `1x1` layout adds a plain playlist item. Use only position a.
+The result includes `pluginSettingId` in place of a mashup ID and
+version. TRMNL ignores `text_scales` for this layout. Omit that field
+and use **Playlist Item → Set Appearance** after creation.
 
 ## Inspect or change a mashup
 

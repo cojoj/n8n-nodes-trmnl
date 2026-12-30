@@ -8,6 +8,12 @@ export const mashupProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['mashup'] } },
 		options: [
 			{
+				name: 'Create',
+				value: 'create',
+				description: 'Add a mashup or a single plugin setting to a device playlist',
+				action: 'Create a mashup',
+			},
+			{
 				name: 'Get',
 				value: 'get',
 				description: 'Read the layout, positions, settings and health of a mashup',
@@ -33,6 +39,35 @@ export const mashupProperties: INodeProperties[] = [
 			},
 		],
 		default: 'get',
+	},
+	{
+		displayName: 'Device ID',
+		name: 'deviceId',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: { show: { resource: ['mashup'], operation: ['create'] } },
+		description: 'Numeric ID of the device that receives the new playlist item',
+	},
+	{
+		displayName: 'Mashup Layout',
+		name: 'mashupLayout',
+		type: 'json',
+		default: '{}',
+		required: true,
+		displayOptions: { show: { resource: ['mashup'], operation: ['create'] } },
+		description:
+			'Supply layout and contents by position. Use text_scales for scale overrides and grid_config for 3x3 cells. The 1x1 layout adds a plain item.',
+	},
+	{
+		displayName: 'Confirm Mashup Creation',
+		name: 'confirmMashupCreate',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['mashup'], operation: ['create'] } },
+		description:
+			'Whether to add a playlist item for each input. New items can be visible immediately.',
 	},
 	{
 		displayName: 'Mashup ID',
