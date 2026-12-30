@@ -215,6 +215,10 @@ documented fields. Include the alert email only on explicit opt-in.
 Preserve TRMNL order and reject duplicate device IDs before returning
 any rows.
 
+Validate device IDs separately from installation UUIDs. Check that the
+added member is the requested device with role `mirror`. Removal requires
+a fixed confirmation and an empty 204. Neither operation requests a push.
+
 Fleet settings replace the inheritance list. Only a fixed Playlist Only
 selection may send an empty list. Alert changes preserve omitted fields
 and distinguish an unchanged recipient from an explicit null for the

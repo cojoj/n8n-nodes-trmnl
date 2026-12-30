@@ -658,3 +658,158 @@ describe('Fleet settings and alert changes', () => {
 		}
 	});
 });
+
+describe('Fleet membership', () => {
+	const add = {
+		resource: 'app',
+		operation: 'addFleetDevice',
+		appInstallationId: active.id,
+		fleetDeviceId: '123',
+	};
+	const remove = { ...add, operation: 'removeFleetDevice', confirmFleetRemoval: true };
+	const mirror = {
+		device_id: 123,
+		name: null,
+		role: 'mirror',
+		check_in_state: 'never_seen',
+		expected_check_in_at: null,
+		last_pushed_at: null,
+		in_sync: false,
+	};
+	const removed = { statusCode: 204, body: '' };
+	it('keeps confirmations isolated across operations and saved versions', () => {
+		const confirmation = new Trmnl().description.properties.find(
+			(p) => p.name === 'confirmFleetRemoval',
+		);
+		assert.equal(confirmation.noDataExpression, true);
+		assert.equal(confirmation.default, false);
+		for (const typeVersion of [1, 1.1, 1.2, 1.3])
+			for (const p of [add, remove]) {
+				const node = reloadNode({
+					typeVersion,
+					parameters: {
+						...remove,
+						...p,
+						appKey: 'demo',
+						confirmUninstallApp: true,
+						fleetAlertEmail: 'stale',
+					},
+				});
+				assert.deepEqual(node.parameters, p);
+			}
+	});
+
+	it('targets one mirror and returns only fleet member fields', async () => {
+		const t = setup(add, [ok({ ...mirror, extra: 'private' })]);
+		assert.deepEqual(await t.run(), [{ json: mirror, pairedItem: { item: 0 } }]);
+		assert.equal(t.calls.length, 1);
+		const [{ auth, req }] = t.calls;
+		assert.equal(auth, 'trmnlAccountApi');
+		assert.equal(req.method, 'POST');
+		assert.equal(req.url, 'https://trmnl.com/api/apps/fleet/' + active.id + '/devices');
+		assert.deepEqual(req.body, { device_id: 123 });
+		assert.equal(req.ignoreHttpStatusErrors, true);
+		assert.equal(req.disableFollowRedirect, true);
+	});
+
+	it('requires the empty removal response and keeps both target IDs in the result', async () => {
+		const t = setup(remove, [removed]);
+		assert.deepEqual(await t.run(), [
+			{
+				json: { success: true, operation: remove.operation, id: active.id, device_id: 123 },
+				pairedItem: { item: 0 },
+			},
+		]);
+		assert.equal(t.calls.length, 1);
+		const [{ auth, req }] = t.calls;
+		assert.equal(auth, 'trmnlAccountApi');
+		assert.equal(req.method, 'DELETE');
+		assert.equal(req.url, 'https://trmnl.com/api/apps/fleet/' + active.id + '/devices/123');
+		assert.equal(req.body, undefined);
+		assert.equal(req.ignoreHttpStatusErrors, true);
+		assert.equal(req.disableFollowRedirect, true);
+	});
+
+	it('rejects invalid IDs, expressions, missing confirmation and automatic retries before HTTP', async () => {
+		for (const p of [add, remove]) {
+			for (const patch of [
+				{ appInstallationId: '../wrong' },
+				...[null, 0, '-1', '1/2', [], [123], 1.3, Number.MAX_SAFE_INTEGER + 1].map(
+					(fleetDeviceId) => ({ fleetDeviceId }),
+				),
+				...(p === remove
+					? [undefined, false, 'true', 1, '={{true}}'].map((confirmFleetRemoval) => ({
+							confirmFleetRemoval,
+						}))
+					: []),
+			]) {
+				const t = setup({ ...p, ...patch });
+				await assert.rejects(t.run, NodeOperationError);
+				assert.deepEqual(t.calls, []);
+			}
+			const t = setup({ ...p });
+			t.context.getNode().retryOnFail = true;
+			await assert.rejects(t.run, /Retry On Fail/);
+			t.context.getNode().retryOnFail = false;
+			const read = t.context.getNodeParameter;
+			t.context.getNodeParameter = (name, ...args) => {
+				if (name === 'fleetDeviceId') throw new Error('private');
+				return read(name, ...args);
+			};
+			await assert.rejects(
+				t.run,
+				(e) => e instanceof NodeOperationError && !e.message.includes('private'),
+			);
+			assert.deepEqual(t.calls, []);
+		}
+	});
+
+	it('never acknowledges an unexpected role, different device or ambiguous removal', async () => {
+		for (const [p, response] of [
+			[add, ok({ ...mirror, role: 'master' })],
+			[add, ok({ ...mirror, device_id: 456 })],
+			[add, ok({ ...mirror, error: 'private' })],
+			[add, removed],
+			[remove, ok({})],
+			[remove, { ...removed, body: { error: 'private' } }],
+		]) {
+			const t = setup(p, [response]);
+			await assert.rejects(
+				t.run,
+				(e) => e instanceof NodeApiError && e.message.includes('List Fleet Devices'),
+			);
+			assert.equal(t.calls.length, 1);
+		}
+	});
+
+	it('separates credentials and devices after a rate limit without replay', async () => {
+		for (const p of [add, remove]) {
+			const t = setup(
+				p,
+				[
+					{ statusCode: 429, headers: { 'retry-after': '7' }, body: { error: 'private' } },
+					p === add ? ok({ ...mirror, device_id: 456 }) : removed,
+				],
+				{
+					continueOnFail: true,
+					inputItems: [{ json: {} }, { json: {} }],
+					parametersByItem: [p, { ...p, fleetDeviceId: 456 }],
+					credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+				},
+			);
+			const out = await t.run();
+			assert.deepEqual(
+				t.calls.map((c) => c.key),
+				['first', 'second'],
+			);
+			assert.deepEqual(
+				out.map((r) => r.pairedItem.item),
+				[0, 1],
+			);
+			assert.equal(out[0].json.retryAfter, '7');
+			assert.match(out[0].json.error, /List Fleet Devices/);
+			assert.equal(out[1].json.device_id, 456);
+			assert.equal(JSON.stringify(out).includes('private'), false);
+		}
+	});
+});

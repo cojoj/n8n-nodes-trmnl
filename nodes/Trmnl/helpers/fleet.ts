@@ -8,7 +8,7 @@ function count(n: unknown): n is number {
 	return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 }
 
-function member(row: unknown) {
+export function fleetMember(row: unknown) {
 	if (!accepted(row)) return;
 	const { device_id, name, role, check_in_state, expected_check_in_at, last_pushed_at, in_sync } =
 		row;
@@ -33,7 +33,7 @@ export function fleetDevices(data: unknown): IDataObject[] | undefined {
 	const rows: IDataObject[] = [];
 	const ids = new Set<number>();
 	for (const item of data) {
-		const value = member(item);
+		const value = fleetMember(item);
 		if (!value || ids.has(value.device_id) || (value.role === 'master' && rows.length > 0)) return;
 		ids.add(value.device_id);
 		rows.push(value);
@@ -64,7 +64,7 @@ export function fleet(data: unknown, id: string, includeEmail: boolean) {
 		inherited_settings,
 	} = data;
 	const { enabled, threshold_minutes, email } = data.alerts;
-	const master = data.master === null ? null : member(data.master);
+	const master = data.master === null ? null : fleetMember(data.master);
 	if (
 		typeof data.id !== 'string' ||
 		data.id.toLowerCase() !== id ||

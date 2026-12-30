@@ -15,7 +15,7 @@ import {
 } from './actions/diagnostics';
 import { discovery } from './actions/discovery';
 import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
-import { readFleet, updateFleet } from './actions/fleet';
+import { changeFleetMembership, readFleet, updateFleet } from './actions/fleet';
 import { readFirmware } from './actions/firmware';
 import { getPlatform } from './actions/platform';
 import { editPlaylist } from './actions/playlistEdit';
@@ -91,6 +91,8 @@ async function routeJsonOperation(
 		return [await getProfile(this, itemIndex)];
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
 		return listApps(this, itemIndex, operation);
+	if (resource === 'app' && (operation === 'addFleetDevice' || operation === 'removeFleetDevice'))
+		return [await changeFleetMembership(this, itemIndex, operation)];
 	if (resource === 'app' && (operation === 'getFleet' || operation === 'listFleetDevices'))
 		return readFleet(this, itemIndex, operation);
 	if (

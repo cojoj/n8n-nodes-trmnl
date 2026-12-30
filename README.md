@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile |
-| TRMNL | App | Get Fleet, Install, List, List Fleet Devices, List Installations, Uninstall, Update Fleet Alerts, Update Fleet Settings |
+| TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Remove Fleet Device, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
@@ -83,25 +83,25 @@ intentionally make it public.
 Use a scoped `trmnl_` key. Legacy `user_` keys still work on the endpoints
 that TRMNL permits. Give the key access to the selected device or plugin.
 
-| Operation                                                                            | Required capability  |
-| ------------------------------------------------------------------------------------ | -------------------- |
-| Device → List Models and List Palettes                                               | None                 |
-| Device → List Firmware, Get Firmware and List Flash Firmware                         | None                 |
-| Plugin Catalog → List Categories                                                     | None                 |
-| Platform → Get Framework and Get Server IPs                                          | None                 |
-| Account → Get Profile                                                                | `profile`            |
-| App → Install, Update Fleet Alerts and Update Fleet Settings                         | `apps`               |
-| App → Uninstall                                                                      | `delete`             |
-| Device list, other reads, and Markup Render                                          | `read`               |
-| Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
-| Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
-| Save From Device with the default overwrite protection                               | `read` and `content` |
-| Playlist Item → Move, Set Duration, Add to Device and Reorder                        | `read` and `content` |
-| Playlist Item → Set Appearance and Reset Appearance                                  | `read` and `content` |
-| Playlist Item → Remove From Device                                                   | `read` and `delete`  |
-| Other playlist writes, Update Data, Write Markup, and Restore Markup Version         | `content`            |
-| Device settings and Identify, except Update Sleep Mode                               | `read` and `devices` |
-| Update Sleep Mode                                                                    | `devices`            |
+| Operation                                                                              | Required capability  |
+| -------------------------------------------------------------------------------------- | -------------------- |
+| Device → List Models and List Palettes                                                 | None                 |
+| Device → List Firmware, Get Firmware and List Flash Firmware                           | None                 |
+| Plugin Catalog → List Categories                                                       | None                 |
+| Platform → Get Framework and Get Server IPs                                            | None                 |
+| Account → Get Profile                                                                  | `profile`            |
+| App → Install, fleet membership changes, Update Fleet Alerts and Update Fleet Settings | `apps`               |
+| App → Uninstall                                                                        | `delete`             |
+| Device list, other reads, and Markup Render                                            | `read`               |
+| Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy   | `read` and `content` |
+| Plugin Setting → Import Files and Upload Archive                                       | `read` and `content` |
+| Save From Device with the default overwrite protection                                 | `read` and `content` |
+| Playlist Item → Move, Set Duration, Add to Device and Reorder                          | `read` and `content` |
+| Playlist Item → Set Appearance and Reset Appearance                                    | `read` and `content` |
+| Playlist Item → Remove From Device                                                     | `read` and `delete`  |
+| Other playlist writes, Update Data, Write Markup, and Restore Markup Version           | `content`            |
+| Device settings and Identify, except Update Sleep Mode                                 | `read` and `devices` |
+| Update Sleep Mode                                                                      | `devices`            |
 
 The credential test lists devices without requesting your profile. When
 TRMNL returns a recognized message that only reports missing `read` access,
@@ -160,6 +160,18 @@ Use **App → List Installations** and select the installation with
 - **List Fleet Devices** returns one item per member, with the master
   first when present. An empty fleet produces no items. A reset device
   can have a null name or check-in state.
+
+### Change fleet membership
+
+Use a Fleet installation UUID and a numeric device ID. Leave **Retry On
+Fail** off. Check **List Fleet Devices** after an interrupted request.
+
+- **Add Fleet Device** joins a device as a mirror and returns the
+  member record. A device can belong to one fleet. Joining does not
+  request a push. Future pushes can replace its playlist and settings.
+- **Remove Fleet Device** requires **Confirm Removal**. The device keeps
+  the last pushed playlist. Removing it does not restore an earlier
+  playlist. The result includes the installation `id` and `device_id`.
 
 ### Change fleet settings
 

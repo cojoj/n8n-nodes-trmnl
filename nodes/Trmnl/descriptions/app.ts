@@ -11,6 +11,12 @@ export const appProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['app'] } },
 		options: [
 			{
+				name: 'Add Fleet Device',
+				value: 'addFleetDevice',
+				description: 'Add a device as a mirror without starting a push',
+				action: 'Add a fleet device',
+			},
+			{
 				name: 'Get Fleet',
 				value: 'getFleet',
 				description: 'Get the master device, mirror counts, inherited settings and alerts',
@@ -39,6 +45,12 @@ export const appProperties: INodeProperties[] = [
 				value: 'listInstallations',
 				description: 'Get active app installations for this account',
 				action: 'List app installations',
+			},
+			{
+				name: 'Remove Fleet Device',
+				value: 'removeFleetDevice',
+				description: 'Remove a device from a fleet and leave its last pushed playlist in place',
+				action: 'Remove a fleet device',
 			},
 			{
 				name: 'Uninstall',
@@ -82,6 +94,8 @@ export const appProperties: INodeProperties[] = [
 				resource: ['app'],
 				operation: [
 					'uninstall',
+					'addFleetDevice',
+					'removeFleetDevice',
 					'getFleet',
 					'listFleetDevices',
 					'updateFleetAlerts',
@@ -90,6 +104,28 @@ export const appProperties: INodeProperties[] = [
 			},
 		},
 		description: 'Installation UUID from List Installations',
+	},
+	{
+		displayName: 'Device ID',
+		name: 'fleetDeviceId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: {
+			show: { resource: ['app'], operation: ['addFleetDevice', 'removeFleetDevice'] },
+		},
+		description:
+			'Numeric device ID from Device List or List Fleet Devices. A device can belong to only one fleet.',
+	},
+	{
+		displayName: 'Confirm Removal',
+		name: 'confirmFleetRemoval',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['app'], operation: ['removeFleetDevice'] } },
+		description:
+			'Whether to remove this device from the fleet. Its last pushed playlist stays on the device.',
 	},
 	...fleetSettingsProperties,
 	{

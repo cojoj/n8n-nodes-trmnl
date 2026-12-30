@@ -195,13 +195,14 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
-	if (
-		context.resource === 'app' &&
-		(context.operation === 'updateFleetAlerts' || context.operation === 'updateFleetSettings')
-	)
-		return 'TRMNL may have applied the change. Check Get Fleet before retrying.';
-	if (context.resource === 'app')
-		return 'TRMNL may have applied the change. Check List Installations before retrying.';
+	if (context.resource === 'app') {
+		let check = 'List Installations';
+		if (context.operation === 'updateFleetAlerts' || context.operation === 'updateFleetSettings')
+			check = 'Get Fleet';
+		if (context.operation === 'addFleetDevice' || context.operation === 'removeFleetDevice')
+			check = 'List Fleet Devices';
+		return 'TRMNL may have applied the change. Check ' + check + ' before retrying.';
+	}
 	if (context.resource === 'savedPlaylist') {
 		if (context.operation === 'restoreToDevice')
 			return 'The restore may already be queued. Wait up to two minutes and check Playlist Item List by Device.';
