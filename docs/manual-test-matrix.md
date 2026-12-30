@@ -313,6 +313,8 @@ Use the Account API. Compare the output with separate authenticated reads.
 | MT-97 | App → Uninstall | Target only the new disposable installation. Check there are no associated resources and confirm removal. Verify the empty 204, the installation list, catalog and original device and playlist state. |
 | MT-98 | App → Get Fleet | Compare the summary, master, settings and counts with a separate read. Confirm that only Include Alert Email adds the address field. |
 | MT-99 | App → List Fleet Devices | Compare IDs and roles in API order. Check that an empty fleet returns zero items. If using a disposable installation, follow MT-96 and MT-97 and verify restoration. |
+| MT-100 | App → Update Fleet Settings | Use MT-96 to prepare a disposable empty fleet and back up its settings. Replace inheritance, compare the selected fields with Get Fleet, then verify Playlist Only clears the list. Never push to a device. |
+| MT-101 | App → Update Fleet Alerts | On that empty fleet, keep alerts off and change the threshold. Compare the selected and unchanged fields independently. Restore the settings, follow MT-97 and verify cleanup. |
 
 ## Author analytics
 

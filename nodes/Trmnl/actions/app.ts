@@ -4,7 +4,13 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { isTimestamp } from '../helpers/diagnostics';
 import { nonEmpty } from '../helpers/discovery';
-import { fleet, fleetDevices } from '../helpers/fleet';
+import {
+	alertChanges,
+	fleet,
+	fleetDevices,
+	inheritedSettings,
+	matchesFleetChange,
+} from '../helpers/fleet';
 import { requestAccountData } from '../transport';
 import { accepted, nodeForError } from '../utils';
 
@@ -170,6 +176,63 @@ export async function changeAppInstallation(
 		{ ...context, operationLabel: 'uninstalling an app' },
 		(status, _data, body) =>
 			status === 204 && (body == null || body === '')
+				? { success: true, operation, id }
+				: undefined,
+	);
+}
+
+export async function updateFleet(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	operation: 'updateFleetSettings' | 'updateFleetAlerts',
+): Promise<IDataObject> {
+	const node = ctx.getNode();
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(node), message, { itemIndex });
+	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing a fleet.');
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	const settings = operation === 'updateFleetSettings';
+	const read = (name: string, fallback: IDataObject | string) => {
+		try {
+			return ctx.getNodeParameter(name, itemIndex, fallback);
+		} catch {
+			throw fail('Could not evaluate the selected fleet settings.');
+		}
+	};
+	let patch: IDataObject | undefined;
+	if (settings) {
+		const playlistOnly = node.parameters.fleetPlaylistOnly;
+		if (playlistOnly === true) patch = { inherited_settings: [] };
+		else if (playlistOnly === false || playlistOnly === undefined)
+			patch = inheritedSettings(read('fleetInheritedSettings', ''));
+		if (!patch) throw fail('Select inherited settings or enable Playlist Only.');
+	} else {
+		const { fleetAlertRecipient: recipient = 'keep' } = node.parameters;
+		patch = alertChanges(
+			read('fleetAlertChanges', {}),
+			recipient,
+			recipient === 'custom' ? read('fleetAlertEmail', '') : undefined,
+		);
+		if (!patch) throw fail('Select valid alert changes or a recipient.');
+	}
+	return requestAccountData(
+		ctx,
+		{
+			method: 'PATCH',
+			url: '/api/apps/fleet/' + id + (settings ? '/settings' : '/alerts'),
+			body: patch,
+			ignoreHttpStatusErrors: true,
+		},
+		{
+			resource: 'app',
+			operation,
+			target: 'fleet installation',
+			itemIndex,
+			write: true,
+			operationLabel: settings ? 'updating fleet settings' : 'updating fleet alerts',
+		},
+		(status, data, body) =>
+			status === 200 && accepted(body) && matchesFleetChange(data, id, patch)
 				? { success: true, operation, id }
 				: undefined,
 	);

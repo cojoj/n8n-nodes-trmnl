@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile |
-| TRMNL | App | Get Fleet, Install, List, List Fleet Devices, List Installations, Uninstall |
+| TRMNL | App | Get Fleet, Install, List, List Fleet Devices, List Installations, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
@@ -90,7 +90,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Plugin Catalog → List Categories                                                     | None                 |
 | Platform → Get Framework and Get Server IPs                                          | None                 |
 | Account → Get Profile                                                                | `profile`            |
-| App → Install                                                                        | `apps`               |
+| App → Install, Update Fleet Alerts and Update Fleet Settings                         | `apps`               |
 | App → Uninstall                                                                      | `delete`             |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
@@ -161,7 +161,22 @@ Use **App → List Installations** and select the installation with
   first when present. An empty fleet produces no items. A reset device
   can have a null name or check-in state.
 
-Neither operation pushes changes to devices.
+### Change fleet settings
+
+Use the same Fleet installation ID. Leave **Retry On Fail** off. Check
+**Get Fleet** after an interrupted request before making another change.
+
+- **Update Fleet Settings** replaces the list of settings mirrors
+  inherit on future pushes. Select orientation, palette, refresh
+  interval or sleep settings. To clear the list, enable **Playlist
+  Only**. This operation does not start a push.
+- **Update Fleet Alerts** changes only selected fields. Set the overdue
+  threshold to 30 minutes, one hour or four hours. Keep the current
+  recipient, select the account owner or enter a custom address. When
+  alerts are enabled TRMNL can send a digest to the selected recipient.
+
+Both operations check the returned fleet and report `success`,
+`operation` and `id`. Protect workflows containing a literal address.
 
 ## Check plugin analytics and demand
 

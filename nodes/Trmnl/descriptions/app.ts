@@ -1,5 +1,7 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { fleetSettingsProperties } from './fleetSettings';
+
 export const appProperties: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -44,6 +46,18 @@ export const appProperties: INodeProperties[] = [
 				description: 'Permanently remove an app installation and its associated data',
 				action: 'Uninstall an app',
 			},
+			{
+				name: 'Update Fleet Alerts',
+				value: 'updateFleetAlerts',
+				description: 'Change selected overdue alert settings',
+				action: 'Update fleet alerts',
+			},
+			{
+				name: 'Update Fleet Settings',
+				value: 'updateFleetSettings',
+				description: 'Replace the settings mirrors inherit on the next push',
+				action: 'Update fleet settings',
+			},
 		],
 		default: 'list',
 	},
@@ -64,10 +78,20 @@ export const appProperties: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: {
-			show: { resource: ['app'], operation: ['uninstall', 'getFleet', 'listFleetDevices'] },
+			show: {
+				resource: ['app'],
+				operation: [
+					'uninstall',
+					'getFleet',
+					'listFleetDevices',
+					'updateFleetAlerts',
+					'updateFleetSettings',
+				],
+			},
 		},
 		description: 'Installation UUID from List Installations',
 	},
+	...fleetSettingsProperties,
 	{
 		displayName: 'Include Alert Email',
 		name: 'includeFleetEmail',

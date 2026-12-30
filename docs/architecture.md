@@ -214,6 +214,12 @@ documented fields. Include the alert email only on explicit opt-in.
 Preserve TRMNL order and reject duplicate device IDs before returning
 any rows.
 
+Fleet settings replace the inheritance list. Only a fixed Playlist Only
+selection may send an empty list. Alert changes preserve omitted fields
+and distinguish an unchanged recipient from an explicit null for the
+account owner. Check the returned fleet ID and requested changes before
+acknowledging the write. Omit recipient addresses from write results.
+
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.
 Validate each IP address in its own family. Do not connect to returned

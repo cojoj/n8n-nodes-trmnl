@@ -1,6 +1,6 @@
 import type { IDataObject } from 'n8n-workflow';
 
-import { accepted } from '../utils';
+import { accepted, isObject } from '../utils';
 import { isTimestamp } from './diagnostics';
 import { nonEmpty } from './discovery';
 
@@ -41,7 +41,19 @@ export function fleetDevices(data: unknown): IDataObject[] | undefined {
 	return rows;
 }
 
-export function fleet(data: unknown, id: string, includeEmail: boolean): IDataObject | undefined {
+function settingsList(value: unknown): value is string[] {
+	return (
+		Array.isArray(value) &&
+		value.every(
+			(v) =>
+				typeof v === 'string' &&
+				['refresh_interval', 'orientation', 'sleep', 'palette'].includes(v),
+		) &&
+		new Set(value).size === value.length
+	);
+}
+
+export function fleet(data: unknown, id: string, includeEmail: boolean) {
 	if (!accepted(data) || !accepted(data.alerts)) return;
 	const {
 		name,
@@ -64,12 +76,7 @@ export function fleet(data: unknown, id: string, includeEmail: boolean): IDataOb
 		needs_push_count > mirror_count ||
 		!count(overdue_count) ||
 		(last_pushed_at !== null && !isTimestamp(last_pushed_at)) ||
-		!Array.isArray(inherited_settings) ||
-		!inherited_settings.every(
-			(v) =>
-				typeof v === 'string' &&
-				['refresh_interval', 'orientation', 'sleep', 'palette'].includes(v),
-		) ||
+		!settingsList(inherited_settings) ||
 		typeof enabled !== 'boolean' ||
 		!count(threshold_minutes) ||
 		(email !== null && typeof email !== 'string')
@@ -86,4 +93,48 @@ export function fleet(data: unknown, id: string, includeEmail: boolean): IDataOb
 		inherited_settings,
 		alerts: { enabled, threshold_minutes, ...(includeEmail ? { email } : {}) },
 	};
+}
+
+export function inheritedSettings(value: unknown) {
+	return settingsList(value) && value.length ? { inherited_settings: value } : undefined;
+}
+
+export function alertChanges(value: unknown, recipient: unknown, email: unknown) {
+	if (!isObject(value)) return;
+	const patch: IDataObject = {};
+	for (const [field, v] of Object.entries(value)) {
+		if (field === 'enabled' && typeof v === 'boolean') patch.overdue_alert_enabled = v;
+		else if (field === 'threshold' && (v === 30 || v === 60 || v === 240))
+			patch.overdue_alert_threshold_minutes = v;
+		else return;
+	}
+	if (recipient === 'owner') patch.overdue_alert_email = null;
+	else if (recipient === 'custom') {
+		if (
+			typeof email !== 'string' ||
+			email.length > 254 ||
+			!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email.trim())
+		)
+			return;
+		patch.overdue_alert_email = email.trim();
+	} else if (recipient !== 'keep') return;
+	return Object.keys(patch).length ? patch : undefined;
+}
+
+export function matchesFleetChange(data: unknown, id: string, patch: IDataObject) {
+	const current = fleet(data, id, true);
+	if (!current) return false;
+	const settings = patch.inherited_settings;
+	if (Array.isArray(settings))
+		return (
+			settings.length === current.inherited_settings.length &&
+			settings.every((field) => current.inherited_settings.includes(field))
+		);
+	const { alerts } = current;
+	return (
+		(!('overdue_alert_enabled' in patch) || patch.overdue_alert_enabled === alerts.enabled) &&
+		(!('overdue_alert_threshold_minutes' in patch) ||
+			patch.overdue_alert_threshold_minutes === alerts.threshold_minutes) &&
+		(!('overdue_alert_email' in patch) || patch.overdue_alert_email === alerts.email)
+	);
 }
