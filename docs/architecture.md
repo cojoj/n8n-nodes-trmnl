@@ -246,6 +246,10 @@ to avoid storing messages that can contain private feed URLs.
 Room Booking settings updates require a fixed confirmation. Reject empty
 patches and automatic retries. Preserve false values and send null only
 for explicit resets. Compare the returned settings with every sent field.
+Use the n8n binary helpers for logo uploads. Check size before loading the
+file and compare it with the buffer length. Check the image signature
+without rendering the image. Send only the base64 bytes. Validate the
+selected attachment flag on upload and require an empty 204 on removal.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.
