@@ -208,6 +208,12 @@ claims about creation. Uninstall requires an explicit fixed confirmation
 and an installation UUID. Accept only an empty 204. Disable automatic
 retries for both changes and check List Installations after uncertainty.
 
+Fleet reads share the same installation UUID validation. Check the ID
+on the summary and project the master, alerts and member list onto
+documented fields. Include the alert email only on explicit opt-in.
+Preserve TRMNL order and reject duplicate device IDs before returning
+any rows.
+
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.
 Validate each IP address in its own family. Do not connect to returned

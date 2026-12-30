@@ -4,6 +4,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { isTimestamp } from '../helpers/diagnostics';
 import { nonEmpty } from '../helpers/discovery';
+import { fleet, fleetDevices } from '../helpers/fleet';
 import { requestAccountData } from '../transport';
 import { accepted, nodeForError } from '../utils';
 
@@ -72,6 +73,60 @@ export async function listApps(
 	);
 }
 
+function appTarget(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	field: 'appKey' | 'appInstallationId',
+): string {
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(ctx.getNode()), message, { itemIndex });
+	let value: unknown;
+	try {
+		value = ctx.getNodeParameter(field, itemIndex, '');
+	} catch {
+		throw fail('Could not evaluate the app parameter for this item.');
+	}
+	const target = typeof value === 'string' ? value.trim() : '';
+	if (field === 'appKey') {
+		if (!/^[a-z0-9][a-z0-9_-]*$/.test(target)) throw fail('Supply an App Key from List.');
+		return target;
+	}
+	if (!installationId.test(target))
+		throw fail('Supply the installation UUID from List Installations.');
+	return target.toLowerCase();
+}
+
+export async function readFleet(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	operation: 'getFleet' | 'listFleetDevices',
+): Promise<IDataObject[]> {
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	const devices = operation === 'listFleetDevices';
+	const include = ctx.getNode().parameters.includeFleetEmail === true;
+	return requestAccountData(
+		ctx,
+		{
+			method: 'GET',
+			url: '/api/apps/fleet/' + id + (devices ? '/devices' : ''),
+			ignoreHttpStatusErrors: true,
+		},
+		{
+			resource: 'app',
+			operation,
+			itemIndex,
+			target: 'fleet installation',
+			operationLabel: devices ? 'listing fleet devices' : 'reading a fleet',
+		},
+		(status, data, body) => {
+			if (status !== 200 || !accepted(body)) return;
+			if (devices) return fleetDevices(data);
+			const value = fleet(data, id, include);
+			return value ? [value] : undefined;
+		},
+	);
+}
+
 export async function changeAppInstallation(
 	ctx: IExecuteFunctions,
 	itemIndex: number,
@@ -84,17 +139,11 @@ export async function changeAppInstallation(
 	if (operation === 'uninstall' && node.parameters.confirmUninstallApp !== true)
 		throw fail('Enable Confirm Uninstall to permanently remove the installation and its data.');
 
-	let value: unknown;
-	try {
-		value = ctx.getNodeParameter(
-			operation === 'install' ? 'appKey' : 'appInstallationId',
-			itemIndex,
-			'',
-		);
-	} catch {
-		throw fail('Could not evaluate the app parameter for this item.');
-	}
-	const target = typeof value === 'string' ? value.trim() : '';
+	const target = appTarget(
+		ctx,
+		itemIndex,
+		operation === 'install' ? 'appKey' : 'appInstallationId',
+	);
 	const context = {
 		resource: 'app',
 		target: 'app installation',
@@ -104,7 +153,6 @@ export async function changeAppInstallation(
 	};
 	const url = '/api/apps/installations';
 	if (operation === 'install') {
-		if (!/^[a-z0-9][a-z0-9_-]*$/.test(target)) throw fail('Supply an App Key from List.');
 		return requestAccountData(
 			ctx,
 			{ method: 'POST', url, body: { app_key: target }, ignoreHttpStatusErrors: true },
@@ -115,9 +163,7 @@ export async function changeAppInstallation(
 			},
 		);
 	}
-	if (!installationId.test(target))
-		throw fail('Supply the installation UUID from List Installations.');
-	const id = target.toLowerCase();
+	const id = target;
 	return requestAccountData(
 		ctx,
 		{ method: 'DELETE', url: url + '/' + id, ignoreHttpStatusErrors: true },
