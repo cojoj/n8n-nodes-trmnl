@@ -47,7 +47,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
+| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -85,7 +85,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Plugin Catalog → List Categories                                                     | None                 |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
-| Plugin Setting → Import Files                                                        | `read` and `content` |
+| Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
 | Save From Device with the default overwrite protection                               | `read` and `content` |
 | Playlist Item → Move, Set Duration, Add to Device and Reorder                        | `read` and `content` |
 | Playlist Item → Set Appearance and Reset Appearance                                  | `read` and `content` |
@@ -258,15 +258,18 @@ request bodies, and private URLs. Enable **Confirm Export** only when
 you trust the destination. Restrict access to n8n executions and stored
 files. Never commit a private export to a public repository.
 
-| Operation    | Input or output                                                                  |
-| ------------ | -------------------------------------------------------------------------------- |
-| Get Files    | Returns `id` and a `files` object with UTF-8 text by filename.                   |
-| Import Files | Set **Files (JSON)** to `{{ $json.files }}` from Get Files or supply a file map. |
+| Operation        | Input or output                                                                  |
+| ---------------- | -------------------------------------------------------------------------------- |
+| Get Files        | Returns `id` and a `files` object with UTF-8 text by filename.                   |
+| Download Archive | Returns `id` and the TRMNL ZIP in the binary field `data`.                       |
+| Import Files     | Set **Files (JSON)** to `{{ $json.files }}` from Get Files or supply a file map. |
+| Upload Archive   | Supply the exported ZIP in **Input Binary Field** (default `data`).              |
 
-Use a flat file map. Include `settings.yml`.
+Use a flat file map or an original TRMNL ZIP. Include `settings.yml`.
 Optional files are `full.liquid`, `half_horizontal.liquid`,
 `half_vertical.liquid`, `quadrant.liquid`, and `shared.liquid`.
-The node limits the total file content to 10 MiB.
+The node limits the ZIP and the total file content to 10 MiB each.
+It rejects folders, encrypted files, and unsupported ZIP layouts.
 
 Before an import, save a separate backup of the target. Review the
 settings, polling destination and markup. Use only a trusted source.

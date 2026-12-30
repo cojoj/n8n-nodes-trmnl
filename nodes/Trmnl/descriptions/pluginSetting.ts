@@ -27,6 +27,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Copy a plugin setting',
 			},
 			{
+				name: 'Download Archive',
+				value: 'downloadArchive',
+				description: 'Download settings and Liquid files as a binary ZIP',
+				action: 'Download a plugin setting archive',
+			},
+			{
 				name: 'Enable Debug Logs',
 				value: 'enableDebugLogs',
 				description: 'Record private plugin fetch requests and responses for 24 hours',
@@ -154,6 +160,12 @@ export const pluginSettingProperties: INodeProperties[] = [
 				action: 'Update plugin setting fields',
 			},
 			{
+				name: 'Upload Archive',
+				value: 'uploadArchive',
+				description: 'Import settings and Liquid files from a TRMNL ZIP',
+				action: 'Upload a plugin setting archive',
+			},
+			{
 				name: 'Write Markup',
 				value: 'writeMarkup',
 				description: 'Save Liquid markup for a Plugin Setting size',
@@ -233,7 +245,16 @@ export const pluginSettingProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['pluginSetting'],
-				operation: ['getTimeline', 'copy', 'update', 'updateFields', 'getFiles', 'importFiles'],
+				operation: [
+					'getTimeline',
+					'copy',
+					'update',
+					'updateFields',
+					'downloadArchive',
+					'getFiles',
+					'importFiles',
+					'uploadArchive',
+				],
 			},
 		},
 		description: 'Numeric ID returned by Plugin Setting List',
@@ -245,7 +266,7 @@ export const pluginSettingProperties: INodeProperties[] = [
 		default: false,
 		noDataExpression: true,
 		displayOptions: {
-			show: { resource: ['pluginSetting'], operation: ['getFiles'] },
+			show: { resource: ['pluginSetting'], operation: ['downloadArchive', 'getFiles'] },
 		},
 		description:
 			'Whether to export files that can contain polling credentials and private data. Protect saved executions and backups.',
@@ -262,13 +283,22 @@ export const pluginSettingProperties: INodeProperties[] = [
 			'Use the files object from Get Files or supply a JSON object with settings.yml and optional Liquid files. n8n saves literal inputs in the workflow.',
 	},
 	{
+		displayName: 'Input Binary Field',
+		name: 'archiveBinaryProperty',
+		type: 'string',
+		default: 'data',
+		required: true,
+		displayOptions: { show: { resource: ['pluginSetting'], operation: ['uploadArchive'] } },
+		description: 'Name of the input binary field that contains the TRMNL ZIP',
+	},
+	{
 		displayName: 'Confirm Import',
 		name: 'confirmPluginImport',
 		type: 'boolean',
 		default: false,
 		noDataExpression: true,
 		displayOptions: {
-			show: { resource: ['pluginSetting'], operation: ['importFiles'] },
+			show: { resource: ['pluginSetting'], operation: ['uploadArchive', 'importFiles'] },
 		},
 		description:
 			'Whether to overwrite plugin settings and supplied markup for each input item. Back up the target first. Use trusted files and turn off Retry On Fail.',

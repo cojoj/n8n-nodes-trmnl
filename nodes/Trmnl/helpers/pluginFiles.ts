@@ -3,7 +3,7 @@ import { recipeSizes } from './markupSizes';
 import { parseUniqueJsonObject } from './payload';
 
 export const fileLimit = 10 * 1024 * 1024;
-const names = new Set([
+export const pluginFileNames = new Set([
 	'settings.yml',
 	...recipeSizes.map(({ value }) => value.slice('markup_'.length) + '.liquid'),
 ]);
@@ -14,7 +14,7 @@ export function pluginFiles(input: unknown): PluginFiles | undefined {
 	const files: PluginFiles = {};
 	let total = 0;
 	for (const [name, text] of Object.entries(input)) {
-		if (!names.has(name) || typeof text !== 'string' || text.includes('\0')) return;
+		if (!pluginFileNames.has(name) || typeof text !== 'string' || text.includes('\0')) return;
 		total += Buffer.byteLength(text);
 		if (total > fileLimit || Buffer.from(text).toString() !== text) return;
 		files[name] = text;
