@@ -269,6 +269,7 @@ async function routeJsonOperation(
 	if (
 		resource === 'device' &&
 		(operation === 'setAutoAdvance' ||
+			operation === 'setFirmwareUpdates' ||
 			operation === 'setSleepScreen' ||
 			operation === 'setRefreshInterval' ||
 			operation === 'updateNotifications' ||

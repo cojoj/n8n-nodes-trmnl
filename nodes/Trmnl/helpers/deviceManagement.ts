@@ -9,6 +9,7 @@ export type DeviceOperation =
 	| 'setOrientation'
 	| 'identify'
 	| 'setAutoAdvance'
+	| 'setFirmwareUpdates'
 	| 'setSleepScreen';
 
 export function notificationSettings(value: unknown): IDataObject | undefined {
