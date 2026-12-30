@@ -321,6 +321,7 @@ Use the Account API. Do not copy search text or account statistics into test log
 | MT-90 | Author → List Search Insights | Compare each term and demand band with `/api/search_insights` in order. |
 | MT-91 | Author → List Plugin Errors | Compare groups with `/api/analytics/errors`. Include hidden groups. Check that `message` requires Include Error Messages. |
 | MT-92 | Author → Get Uninstall Feedback | Compare totals, reasons and comment metadata with `/api/analytics/uninstall_feedback`. Check that `detail` requires Include Comment Text. |
+| MT-94 | Author → List Plugins | Compare IDs and statuses with `/api/my_plugins`. Only Include Integration Details can add the client ID and configured URLs. Never log the URLs or open them. |
 
 ## Account profile
 

@@ -28,6 +28,12 @@ export const authorProperties: INodeProperties[] = [
 				action: 'List author plugin errors',
 			},
 			{
+				name: 'List Plugins',
+				value: 'listPlugins',
+				description: 'List third-party plugins you develop or publish',
+				action: 'List author plugins',
+			},
+			{
 				name: 'List Search Insights',
 				value: 'listSearchInsights',
 				description: 'Read searches with no matching plugin or recipe and their demand bands',
@@ -35,6 +41,16 @@ export const authorProperties: INodeProperties[] = [
 			},
 		],
 		default: 'getAnalytics',
+	},
+	{
+		displayName: 'Include Integration Details',
+		name: 'includeAuthorIntegration',
+		type: 'boolean',
+		noDataExpression: true,
+		default: false,
+		displayOptions: { show: { resource: ['author'], operation: ['listPlugins'] } },
+		description:
+			'Whether to include the client ID and configured URLs. These URLs can contain credentials. Protect saved executions.',
 	},
 	{
 		displayName: 'Include Error Messages',

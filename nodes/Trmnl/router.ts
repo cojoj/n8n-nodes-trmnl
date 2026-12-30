@@ -82,6 +82,7 @@ async function routeJsonOperation(
 		(operation === 'getAnalytics' ||
 			operation === 'listSearchInsights' ||
 			operation === 'getUninstallFeedback' ||
+			operation === 'listPlugins' ||
 			operation === 'listPluginErrors')
 	)
 		return readAuthor(this, itemIndex, operation);

@@ -42,7 +42,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile |
 | TRMNL | App | List, List Installations |
-| TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Search Insights |
+| TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
@@ -156,9 +156,14 @@ Use **Author** with the **TRMNL Account API**.
 - **Get Uninstall Feedback** returns totals, reasons and recent comment
   metadata in one item. Enable **Include Comment Text** to return
   `detail` in each entry of `recent_comments`.
+- **List Plugins** returns one item per third-party plugin you author.
+  The list includes development, review and published plugins. It excludes
+  recipes. An empty list returns no items. **Include Integration Details**
+  adds the client ID and configured URLs. These URLs can contain private
+  values. The node does not connect to them.
 
-Both text options are off by default. TRMNL sends the original text to
-the node. The node omits it from the output unless you enable the matching
+The three options are off by default. TRMNL sends the original data to
+the node. The node omits those fields unless you enable the matching
 option. Protect execution data. Treat search terms, plugin names, messages
 and comments as input from other users.
 
