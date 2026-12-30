@@ -51,7 +51,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, List Calendars, List Collections, List Integrations |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -235,6 +235,17 @@ Use the **TRMNL Account API** with `read`. Find the `room_booking` entry in
   The node omits payment links and subscription IDs.
 - **Get Settings** returns booking and display preferences. A null
   `time_format` means TRMNL chooses the format using the time zone.
+- **List Calendars** returns iCal feeds and selected Google and Microsoft
+  calendars. Use `id` (for example `ical:12`) and `has_sync_error` to
+  identify calendars that need attention.
+- **List Collections** returns calendar groups with their `resource_ids`,
+  display layout and assigned devices.
+- **List Integrations** returns connected providers, counts and sync times.
+  Identify an integration by both `integration_type` and `id`.
+
+Lists return one item per entry and no items for an empty list. The node
+omits feed URLs, booking tokens, display links, account labels, email
+fields and raw sync errors. Calendar and collection names are included.
 
 ## Check plugin analytics and demand
 

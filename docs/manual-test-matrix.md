@@ -335,6 +335,13 @@ only the test installation and verify the original state afterwards.
 | MT-108 | Room Booking → Get Summary | Match the installation UUID, connected accounts, counts, devices and billing flags. Check that the billing URL is absent. |
 | MT-109 | Room Booking → Get Billing | Match the prices, trial length and billable count. Check for a null subscription and no checkout or portal URL. |
 | MT-110 | Room Booking → Get Settings | Match time zone, time format, booking window and all display, logo and booking flags. |
+| MT-111 | Room Booking → List Calendars | Compare empty results and a disposable public iCal feed. Check the typed ID and sync flag. Omit feed URLs, links, tokens and raw errors. |
+| MT-112 | Room Booking → List Collections | Compare membership and layout for a disposable group containing the test feed. Delete the group before deleting the calendar. |
+| MT-113 | Room Booking → List Integrations | Compare with an independent read. An empty installation emits no items. Use fixtures to verify that emails and labels stay private. |
+
+Keep test calendars and collections off all screens. Use only a public
+holiday feed, leave personal accounts disconnected and verify that the
+billable count stays at zero before cleanup.
 
 ## Author analytics
 
