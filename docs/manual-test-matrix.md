@@ -345,6 +345,8 @@ only the test installation and verify the original state afterwards.
 | MT-118 | Room Booking → Remove Logo | Check the warning about both logos. Remove the test logos and verify both flags are false before uninstalling. |
 | MT-119 | Room Booking → Get Calendar | Compare current and upcoming bookings on the public test feed. Check titles with the option off and on. |
 | MT-120 | Room Booking → List Bookings | Compare confirmed and cancelled windows with independent reads. Verify item order, empty results and title privacy. Remove the test feed. |
+| MT-121 | Room Booking → List Calendar Screens | Compare the empty result for an unassigned calendar. Check pending and rendered screens with synthetic fixtures. |
+| MT-122 | Room Booking → List Collection Screens | Compare the empty result for an unassigned collection. Check the URL option with synthetic links only. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the
