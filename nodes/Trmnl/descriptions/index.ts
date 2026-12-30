@@ -17,6 +17,7 @@ const resourceProperty: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
+		{ name: 'App', value: 'app' },
 		{ name: 'Async Polling', value: 'asyncPolling' },
 		{
 			name: 'Device',
@@ -49,6 +50,28 @@ const resourceProperty: INodeProperties = {
 
 export const trmnlProperties: INodeProperties[] = [
 	resourceProperty,
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['app'] } },
+		options: [
+			{
+				name: 'List',
+				value: 'list',
+				description: 'Read the app catalog and installation status for this account',
+				action: 'List apps',
+			},
+			{
+				name: 'List Installations',
+				value: 'listInstallations',
+				description: 'Get active app installations for this account',
+				action: 'List app installations',
+			},
+		],
+		default: 'list',
+	},
 	...asyncPollingProperties,
 	...deviceProperties,
 	...discoveryProperties,

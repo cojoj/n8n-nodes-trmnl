@@ -1,6 +1,7 @@
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import { listApps } from './actions/app';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
 import { manageDevice } from './actions/deviceManagement';
@@ -74,6 +75,8 @@ async function routeJsonOperation(
 	operation: string,
 	callback?: AsyncCallback,
 ): Promise<IDataObject[]> {
+	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
+		return listApps(this, itemIndex, operation);
 	if (resource === 'asyncPolling' && operation === 'sendCallback' && callback) {
 		return [await sendAsyncCallback.call(this, itemIndex, callback)];
 	}

@@ -15,6 +15,7 @@ describe('TRMNL node description', () => {
 			dark: 'file:trmnl.dark.svg',
 		});
 		for (const label of [
+			'App',
 			'Device',
 			'Markup',
 			'Platform',
@@ -42,6 +43,7 @@ describe('TRMNL node description', () => {
 		assert.deepEqual(accountCredential.displayOptions, {
 			show: {
 				resource: [
+					'app',
 					'device',
 					'markup',
 					'playlistItem',

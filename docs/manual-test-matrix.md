@@ -300,6 +300,16 @@ Use no credential. Verify that neither operation follows redirects.
 | MT-85 | Platform → Get Framework | Compare `latest` and each release date with `/api/framework`. |
 | MT-86 | Platform → Get Server IPs | Compare both address lists with `/api/ips`. Do not send requests to those addresses. |
 
+## Apps
+
+Use the Account API. Compare the output with separate authenticated reads.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-87 | App → List | Compare the app keys and installation flags with `/api/apps`. |
+| MT-88 | App → List Installations | Check each active installation against `/api/apps/installations`. An empty list returns no items. |
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.
