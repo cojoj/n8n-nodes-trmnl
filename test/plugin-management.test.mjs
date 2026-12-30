@@ -769,3 +769,138 @@ describe('Plugin transform removal', () => {
 		);
 	});
 });
+
+const resetCredential = {
+	...copy,
+	operation: 'resetCredentials',
+	expectedPluginName: existing.name,
+	expectedPluginId: '7',
+	confirmCredentialReset: true,
+};
+describe('Plugin credential reset and deletion', () => {
+	it('keeps confirmations independent on reload', () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			for (const expected of [deletion, resetCredential]) {
+				const { credentialResetNotice, pluginDeletionNotice, ...saved } = reloadNode({
+					typeVersion,
+					parameters: { ...resetCredential, ...deletion, ...expected },
+				}).parameters;
+				assert.deepEqual(saved, expected);
+			}
+		}
+		const field = new Trmnl().description.properties.find(
+			(p) => p.name === 'confirmCredentialReset',
+		);
+		assert.equal(field.noDataExpression, true);
+		assert.equal(field.default, false);
+	});
+	it('requires its own fixed confirmation, a plugin ID and an exact setting name', async () => {
+		for (const params of [
+			{ ...deletion, operation: 'resetCredentials', expectedPluginId: '7' },
+			{ ...resetCredential, operation: 'delete' },
+			...['={{true}}', 1, false].map((confirmCredentialReset) => ({
+				...resetCredential,
+				confirmCredentialReset,
+			})),
+			...['', '7/other', {}, [7], true, 0].map((expectedPluginId) => ({
+				...resetCredential,
+				expectedPluginId,
+			})),
+			{ ...resetCredential, expectedPluginName: ' ' },
+		]) {
+			const { run, calls } = setup(params);
+			assert.ok((await run())[0].json.error);
+			assert.equal(calls.length, 0);
+		}
+		const { run, calls, context } = setup(resetCredential);
+		context.getNode().retryOnFail = true;
+		assert.match((await run())[0].json.error, /Retry On Fail/);
+		assert.equal(calls.length, 0);
+	});
+	it('refuses a mismatched account, plugin or setting before sending a deletion', async () => {
+		for (const [parameters, reply] of [
+			[resetCredential, ok([created])],
+			[{ ...resetCredential, expectedPluginId: 8 }, before],
+			[{ ...resetCredential, expectedPluginName: 'original' }, before],
+			[{ ...resetCredential, expectedPluginName: 'Original ' }, before],
+			[resetCredential, ok([existing, existing])],
+			[resetCredential, ok([{ ...existing, plugin_id: null }])],
+		]) {
+			const { run, calls } = setup(parameters, [reply]);
+			assert.ok((await run())[0].json.error);
+			assert.deepEqual(
+				calls.map((c) => c.method),
+				['GET'],
+			);
+		}
+	});
+	it('uses the credentials endpoint once and checks the remaining setting IDs', async () => {
+		const { run, calls, reads } = setup(resetCredential, [after, deleted, ok([created])], {
+			continueOnFail: false,
+		});
+		assert.deepEqual(await run(), [
+			{ json: { operation: 'resetCredentials', success: true, id: 12 }, pairedItem: { item: 0 } },
+		]);
+		assert.deepEqual(
+			calls.map((c) => [c.method, c.url]),
+			[
+				['GET', settings],
+				['DELETE', settings + '/12/credentials'],
+				['GET', settings],
+			],
+		);
+		assert.ok(
+			calls.every(
+				(c) =>
+					c.disableFollowRedirect &&
+					c.ignoreHttpStatusErrors &&
+					c.returnFullResponse &&
+					c.auth === 'trmnlAccountApi' &&
+					c.body === undefined,
+			),
+		);
+		assert.deepEqual(reads, [['trmnlAccountApi', 0]]);
+	});
+	it('reports uncertainty without repeating a write or exposing credentials', async () => {
+		for (const replies of [
+			[after, ok({ success: true })],
+			[after, { ...deleted, body: redacted }],
+			[after, new Error(redacted)],
+			[after, { statusCode: 503 }],
+			[after, deleted, after],
+			[after, deleted, ok([])],
+			[after, deleted, { statusCode: 403, body: redacted }],
+		]) {
+			const { run, calls } = setup(resetCredential, replies);
+			const [item] = await run();
+			assert.match(item.json.error, /credential/i);
+			assert.equal(JSON.stringify(item).includes(redacted), false);
+			assert.equal(calls.length, replies.length);
+			assert.equal(calls.filter((c) => c.method === 'DELETE').length, 1);
+		}
+	});
+	it('keeps scoped credentials and retry delays paired across items', async () => {
+		const { run, calls } = setup(
+			resetCredential,
+			[
+				before,
+				{ statusCode: 429, headers: { 'retry-after': '90' } },
+				after,
+				deleted,
+				ok([created]),
+			],
+			{
+				inputItems: [{ json: {} }, { json: {} }],
+				credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+			},
+		);
+		const [one, two] = await run();
+		assert.equal(one.json.retryAfter, '90');
+		assert.ok(two.json.success);
+		assert.deepEqual([one.pairedItem.item, two.pairedItem.item], [0, 1]);
+		assert.deepEqual(
+			calls.map((c) => c.key),
+			['first', 'first', 'second', 'second', 'second'],
+		);
+	});
+});

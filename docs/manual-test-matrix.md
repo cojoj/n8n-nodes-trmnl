@@ -367,6 +367,7 @@ only the test installation and verify the original state afterwards.
 | MT-140 | Mashup → Reset Health | Reset the disposable mashup. Check health, the retry count and the saved settings in a separate read. Remove the test item and plugin. Verify that Get returns 404 and the original playlists and settings match the backups. |
 | MT-141 | Mashup → Create | Back up both playlists, settings and schedules. Use a disposable plugin. Check 1x1, 1Lx1R and 3x3 on a supported device. Compare the receipt and saved item. Verify the grid, scales and assignments separately. Remove each new item and the temporary plugin. Check retired mashup IDs and compare the backups. |
 | MT-142 | Plugin Setting → Upload Image | Back up plugin settings and playlists. Use a disposable Webhook Image setting and a synthetic binary image. Leave device validation on. Check the receipt and optional times. Verify that the output omits image data and the server message. Delete the setting and compare both playlists and original settings with the backups. |
+| MT-143 | Plugin Setting → Reset Credentials and Delete | Back up the settings and playlists. Use a disposable non-OAuth plugin with no other instances. Confirm that a wrong plugin ID blocks the reset. Use the correct ID and exact name. Check removal with a separate list read and compare all original IDs and playlists with the backups. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

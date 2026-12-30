@@ -386,6 +386,12 @@ absent and all other original IDs are present. This check covers the
 settings visible to that credential. It cannot lock a plugin during a
 concurrent edit.
 
+Reset Credentials and Delete adds a separate fixed confirmation and a
+match on the plugin ID. Send a single DELETE to the setting's
+`credentials` endpoint. Use the same ID checks as Delete after the
+empty 204 response. The list can confirm setting removal. It cannot
+confirm provider access for other settings. Never return credentials.
+
 Remove Transform uses the numeric setting ID and one Account API credential
 for both markup reads and the deletion. Require a fixed confirmation and
 block retries. Require a string at `transform_js` before the write, an
