@@ -290,6 +290,16 @@ Use no credential. Compare the node output with separate public API reads.
 | MT-83 | Device → Get Firmware | Use the model from each list item. Check that the details match that model. Reject `flash` before HTTP. |
 | MT-84 | Device → List Flash Firmware | Compare each keyname, build and optional debug URL with `/api/firmware/flash`. Do not fetch any binaries. |
 
+## Public platform information
+
+Use no credential. Verify that neither operation follows redirects.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-85 | Platform → Get Framework | Compare `latest` and each release date with `/api/framework`. |
+| MT-86 | Platform → Get Server IPs | Compare both address lists with `/api/ips`. Do not send requests to those addresses. |
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.

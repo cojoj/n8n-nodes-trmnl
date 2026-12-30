@@ -41,6 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Markup | Render |
+| TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
@@ -64,8 +65,8 @@ examine the possible side effects. Leave it off for **Start Refresh** and
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
   A developer license is required. Use this key for Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
-  compatible Plugin Setting operations. Firmware lookups, List Models,
-  List Palettes and List Categories are public. Use Private Plugin
+  compatible Plugin Setting operations. Platform and firmware lookups,
+  List Models, List Palettes and List Categories are public. Use Private Plugin
   Set/Get Content for a Webhook Private Plugin. Do not use Account API Update/Get Data for it.
 - **TRMNL Polling Header Auth API** stores the custom header name and value used
   to authenticate incoming Polling requests. Configure the same pair in TRMNL.
@@ -84,6 +85,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Device → List Models and List Palettes                                               | None                 |
 | Device → List Firmware, Get Firmware and List Flash Firmware                         | None                 |
 | Plugin Catalog → List Categories                                                     | None                 |
+| Platform → Get Framework and Get Server IPs                                          | None                 |
 | Device list, other reads, and Markup Render                                          | `read`               |
 | Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
 | Plugin Setting → Import Files and Upload Archive                                     | `read` and `content` |
@@ -108,6 +110,17 @@ If the key is an expression, n8n evaluates it separately for each input item.
 they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
+
+## Check the TRMNL platform
+
+These public operations require no credential. Each returns one item.
+
+- **Platform → Get Framework** returns `latest` and a `versions` list.
+  Each entry has a `version` and a `released_at` date. Use this list to
+  check the framework version for your plugin markup.
+- **Platform → Get Server IPs** returns the `ipv4` and `ipv6` address lists
+  for TRMNL polling. Use them to review the allowlist for your webhook.
+  Keep Header Auth enabled. The node does not change firewall rules.
 
 ## Find plugins and recipes
 

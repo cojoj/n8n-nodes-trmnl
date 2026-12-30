@@ -180,6 +180,11 @@ or keyname on a detail read. Treat recipe markup as data. Return only the
 requested sizes that TRMNL supplies. Do not evaluate Liquid or install a
 recipe.
 
+Platform reads use fixed public paths. Return one item per input.
+Check framework release dates and match the latest version to the list.
+Validate each IP address in its own family. Do not connect to returned
+addresses or use them as a substitute for Polling Header Auth.
+
 Firmware reads use the public API without credentials. Keep the stable
 model and web flasher keyname separate. Reserve the `flash` path for the
 flasher catalog. Check the requested model on a detail read. Treat build
