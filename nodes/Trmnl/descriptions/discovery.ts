@@ -25,6 +25,12 @@ export const discoveryProperties: INodeProperties[] = [
 				action: 'Get a catalog plugin',
 			},
 			{
+				name: 'Install',
+				value: 'install',
+				description: 'Create a plugin setting using a catalog plugin',
+				action: 'Install a catalog plugin',
+			},
+			{
 				name: 'List Categories',
 				value: 'listCategories',
 				description: 'List public plugin categories without a credential',
@@ -59,6 +65,12 @@ export const discoveryProperties: INodeProperties[] = [
 				action: 'Get recipe markup',
 			},
 			{
+				name: 'Install',
+				value: 'install',
+				description: 'Install a recipe with optional device placement',
+				action: 'Install a recipe',
+			},
+			{
 				name: 'Search',
 				value: 'search',
 				description: 'Find published community recipes',
@@ -73,7 +85,7 @@ export const discoveryProperties: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		displayOptions: { show: { resource: catalog, operation: ['get'] } },
+		displayOptions: { show: { resource: catalog, operation: ['get', 'install'] } },
 		description:
 			'Use the ID or keyname from Plugin Catalog Search. A Plugin Setting ID identifies an installed instance.',
 	},
@@ -83,7 +95,7 @@ export const discoveryProperties: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		displayOptions: { show: { resource: recipes, operation: ['get', 'getMarkup'] } },
+		displayOptions: { show: { resource: recipes, operation: ['get', 'getMarkup', 'install'] } },
 		description: 'Numeric ID from Recipe Search',
 	},
 	{

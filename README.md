@@ -45,9 +45,9 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
-| TRMNL | Plugin Catalog | List Categories, Search, Get |
-| TRMNL | Recipe | Search, Get, Get Markup |
-| TRMNL | Plugin Setting | List, Get Details, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
+| TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
+| TRMNL | Recipe | Search, Get, Get Markup, Install |
+| TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
 | TRMNL | Async Polling | Send Callback |
@@ -79,18 +79,19 @@ intentionally make it public.
 Use a scoped `trmnl_` key. Legacy `user_` keys still work on the endpoints
 that TRMNL permits. Give the key access to the selected device or plugin.
 
-| Operation                                                                    | Required capability  |
-| ---------------------------------------------------------------------------- | -------------------- |
-| Device → List Models and List Palettes                                       | None                 |
-| Plugin Catalog → List Categories                                             | None                 |
-| Device list, other reads, and Markup Render                                  | `read`               |
-| Save From Device with the default overwrite protection                       | `read` and `content` |
-| Playlist Item → Move, Set Duration, Add to Device and Reorder                | `read` and `content` |
-| Playlist Item → Set Appearance and Reset Appearance                          | `read` and `content` |
-| Playlist Item → Remove From Device                                           | `read` and `delete`  |
-| Other playlist writes, Update Data, Write Markup, and Restore Markup Version | `content`            |
-| Device settings and Identify, except Update Sleep Mode                       | `read` and `devices` |
-| Update Sleep Mode                                                            | `devices`            |
+| Operation                                                                            | Required capability  |
+| ------------------------------------------------------------------------------------ | -------------------- |
+| Device → List Models and List Palettes                                               | None                 |
+| Plugin Catalog → List Categories                                                     | None                 |
+| Device list, other reads, and Markup Render                                          | `read`               |
+| Plugin Catalog and Recipe → Install, Plugin Setting → Update, Update Fields and Copy | `read` and `content` |
+| Save From Device with the default overwrite protection                               | `read` and `content` |
+| Playlist Item → Move, Set Duration, Add to Device and Reorder                        | `read` and `content` |
+| Playlist Item → Set Appearance and Reset Appearance                                  | `read` and `content` |
+| Playlist Item → Remove From Device                                                   | `read` and `delete`  |
+| Other playlist writes, Update Data, Write Markup, and Restore Markup Version         | `content`            |
+| Device settings and Identify, except Update Sleep Mode                               | `read` and `devices` |
+| Update Sleep Mode                                                                    | `devices`            |
 
 The credential test lists devices without requesting your profile. When
 TRMNL returns a recognized message that only reports missing `read` access,
@@ -160,9 +161,67 @@ For example, read `{{ $json.markups.markup_full }}` for Full or
 `{{ $json.markups.markup_shared }}` for Shared. If none of the selected
 sizes exist, `markups` is empty.
 
-These operations do not install plugins or change playlists. Get Markup
+Search and Get do not install plugins or change playlists. Get Markup
 returns literal Liquid. Review community source before you use it.
 Protect n8n execution data that contains account results, cursors or source.
+
+## Install and manage plugins
+
+Use the **TRMNL Account API** with read and content access. Leave **Retry
+On Fail** off. Each input to **Install** or **Copy** creates a new instance.
+Filter search results to the intended item first. If a write times out or
+verification fails, check **Plugin Setting → List** and the device playlist
+before you repeat it.
+
+### Install from the catalog
+
+1. Use **Plugin Catalog → Get** to check `installable` and `form_fields`.
+   Some plugins require authorization in the TRMNL portal.
+2. Select **Plugin Catalog → Install**. Set **Plugin ID or Keyname** to
+   `{{ $json.id }}` and supply a name for the instance.
+3. Optionally enter **Fields (JSON)**. Use keynames from the form and string
+   values. For example, use `{"phrases":"Hello"}` for Custom Text.
+   If you use an expression, return `{}` to omit the fields. An empty
+   string from an expression stops the installation.
+
+The output `id` identifies the new plugin setting. Use this ID for the
+operations below. The output `plugin_id` identifies the catalog entry.
+
+### Install a recipe
+
+Use **Recipe → Get** to review the installation method. Select **Recipe →
+Install** and supply the recipe ID. A simple installation displays the
+author's output. A fork can need additional fields. To use the author's
+shared OAuth connection, explicitly enable **Inherit OAuth**. This option
+requires `oauth_choice` and permission to share the connection.
+
+By default, the node sends no device ID. To add the recipe to a playlist,
+enable **Add to Device** and supply a numeric device ID. The node checks
+that the playlist has one new entry and that the original entries keep
+their order and plugin assignments. It returns the new `playlist_item_id`
+and `device_id`.
+
+### Change a plugin setting
+
+Supply a numeric **Plugin Setting ID** from List or a previous installation.
+
+- **Update** changes only selected settings. An empty description clears it.
+  The node verifies that the other settings stay the same. If TRMNL
+  increases the refresh interval, the node checks Get Details for the
+  nearest allowed interval. The output then includes the saved interval
+  and `requested_refresh_interval` in minutes. If the interval stays at its
+  old value despite a different request, verification fails. Check the
+  saved settings before you repeat the update.
+- **Update Fields** changes the plugin form. Supply a nonempty JSON object
+  with string values. Check Get Details for available fields. The response
+  confirms that TRMNL accepted the request. A positive `warningCount` can
+  mean that the current settings hide a field. Check the form in TRMNL.
+- **Copy** creates a new instance with the source settings and markup.
+  Use the returned `id` to change the copy.
+
+The node masks **Fields (JSON)** and omits the values and warning text from
+its output. n8n saves literal inputs in the workflow. Use expressions for
+sensitive inputs and protect workflow and execution data.
 
 ## Manage a device
 

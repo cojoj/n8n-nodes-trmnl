@@ -149,9 +149,9 @@ as a position. These checks do not lock the playlist. Disable retries and
 redirects. Only a saved boolean can authorize removal. Keep the existing
 visibility and scheduling operations unchanged.
 
-Plugin Catalog and Recipe use GET requests only. List Categories uses the
+Plugin Catalog and Recipe discovery uses GET requests. List Categories uses the
 public categories endpoint without credentials. Use the Account API for
-the other five operations. Keep catalog IDs and keynames separate from
+the other five discovery operations. Keep catalog IDs and keynames separate from
 installed Plugin Setting IDs. Only a single path segment can hold a keyname.
 Never fetch a URL from a search result.
 
@@ -216,12 +216,31 @@ writes. A successful restore response only acknowledges a queued job. Verify
 the device playlist separately. A saved copy can change when a device
 switches away from it.
 
+Plugin Catalog Install, Recipe Install and Plugin Setting Update, Update
+Fields and Copy share a single Account API credential per input. Block
+retries and redirects. Validate the source before the write. Use the
+catalog ID from Get to create a plugin. Check the recipe installation
+method and require fixed switches for device placement and OAuth sharing.
+Only send the device ID when selected. Verify one insertion and check
+the original playlist order and plugin assignments. Reject an empty
+string from a Fields expression before sending a request.
+
+Use numeric setting IDs for all three management operations. Check new
+IDs against the original list. Compare the write response with a separate
+list read for Install, Copy and Update. Check the unselected settings
+against the original values. Accept an exact refresh interval even if it is
+absent from `refresh_interval_options`. If TRMNL raises the requested value,
+require a change from the original interval and verify the nearest option
+in Get Details. Update Fields returns an acknowledgment with a warning
+count. Some fields are secret. Do not include form values or raw warnings
+in the result or in errors. Do not replay a failed verification.
+
 These surfaces are not part of the 1.0 contract:
 
 - Device Display API operations and routes that can advance playlist state
 - Force Refresh
 - Image upload
-- Plugin lifecycle operations
+- Other plugin lifecycle operations
 - Arbitrary Plugin Setting or Device writes
 - Undocumented playlist mutations
 

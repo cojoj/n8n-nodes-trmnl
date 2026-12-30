@@ -30,7 +30,7 @@ different result.
 4. Expose only the Polling production webhook through trusted HTTPS.
 5. Use documented, compatible Account API write targets. Save the values before
    the test in a secure location. Do not save these values in the repository.
-   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-65. Restore each value
+   Create a checkpoint before MT-19, MT-21, MT-23, MT-24, MT-36, MT-37, MT-40 through MT-51, MT-54 through MT-65 and MT-72 through MT-76. Restore each value
    before you continue. Use a different method to make sure that each restored
    value is correct.
 
@@ -233,6 +233,24 @@ the test report. These checks do not install a plugin or change a playlist.
 | MT-69 | Recipe → Search | Compare keyword results with a direct read without `sort_by`. Try Trending. Check that install counts decrease or stay equal for Most Installed with `#news`. Check fork counts for Most Forked with an empty query. Read two pages with the cursor expression. Check distinct IDs and date order across pages for Newest and Oldest. Check a page with no matches. Use expressions to verify that unsupported sorts for keywords and pages fail before HTTP. |
 | MT-70 | Recipe → Get | Use an ID from Search. Compare the ID and installation method with a direct read. |
 | MT-71 | Recipe → Get Markup | Compare all available sizes with a direct read. Select Full and Shared. Check that only the requested source is present and the Liquid is unchanged. Check Shared alone on a recipe without shared source. |
+
+## Plugin installation and management
+
+Back up all device playlists, schedules, saved playlists, switches and the
+plugin setting list. Use unique names and disposable instances. Turn off
+Retry On Fail. Use an independent API read to check each change.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-72 | Plugin Catalog → Install | Install a native plugin with test fields. Verify the new ID, name, catalog ID and field value. |
+| MT-73 | Plugin Setting → Update | Rename the instance and set description, interval and notification flags. Compare the saved values with the output. |
+| MT-74 | Plugin Setting → Update Fields | Change a text field. Verify it in the plugin details. Check that the output omits field values. |
+| MT-75 | Plugin Setting → Copy | Check that the copy has a new ID and the same catalog ID and test field. |
+| MT-76 | Recipe → Install | Use a simple recipe without OAuth. Check installation without placement, then with one selected device. Verify the new setting and playlist IDs. |
+
+Delete only the disposable instances. Verify the original plugin settings,
+playlist IDs, order, appearance, schedules, saved playlists and switches.
 
 ## Cleanup
 

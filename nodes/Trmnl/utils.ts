@@ -3,11 +3,18 @@ import { NodeOperationError } from 'n8n-workflow';
 
 // n8n stores the error's node, including literal parameter values, in execution data.
 export function nodeForError(node: INode): INode {
-	if (node.parameters?.themeShare === undefined && node.parameters?.discoveryCursor === undefined)
+	if (
+		node.parameters?.themeShare === undefined &&
+		node.parameters?.discoveryCursor === undefined &&
+		node.parameters?.pluginFields === undefined &&
+		node.parameters?.pluginChanges === undefined
+	)
 		return node;
 	const parameters = { ...node.parameters };
 	delete parameters.themeShare;
 	delete parameters.discoveryCursor;
+	delete parameters.pluginFields;
+	delete parameters.pluginChanges;
 	return { ...node, parameters };
 }
 

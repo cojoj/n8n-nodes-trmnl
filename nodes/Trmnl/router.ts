@@ -13,6 +13,7 @@ import {
 import { discovery } from './actions/discovery';
 import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
 import { editPlaylist } from './actions/playlistEdit';
+import { managePlugin } from './actions/pluginManagement';
 import { renderMarkup } from './actions/markup';
 import { markupVersions } from './actions/markupVersions';
 import {
@@ -68,6 +69,13 @@ async function routeJsonOperation(
 
 	if (resource === 'device' && (operation === 'listModels' || operation === 'listPalettes'))
 		return await listDisplayCatalog(this, itemIndex, operation);
+
+	if (
+		((resource === 'pluginCatalog' || resource === 'recipe') && operation === 'install') ||
+		(resource === 'pluginSetting' &&
+			(operation === 'copy' || operation === 'update' || operation === 'updateFields'))
+	)
+		return [await managePlugin(this, itemIndex, resource, operation)];
 
 	if (resource === 'pluginCatalog' || resource === 'recipe')
 		return await discovery(this, itemIndex, resource, operation);
