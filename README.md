@@ -131,6 +131,11 @@ they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
 
+For **Update Sleep Mode**, set each sleep time to an integer from 0 to 1439
+or a string of decimal digits in that range. Earlier versions could
+convert a blank string, `null` or `false` to midnight. Use `0` for midnight.
+When you disable sleep mode, the node ignores both times.
+
 ## Manage the account profile
 
 Use **Account → Get Profile** with the **TRMNL Account API**. It returns

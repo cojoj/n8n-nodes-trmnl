@@ -205,6 +205,43 @@ describe('TRMNL node execution', () => {
 		}
 	});
 
+	it('rejects ambiguous sleep times on either field before sending a Device update', async () => {
+		for (const field of ['sleepStartTime', 'sleepEndTime']) {
+			for (const value of [null, true, false, [], [45], {}, ' \t', '1e2', '0x0F', '1.0', '1440']) {
+				const { context, requests } = createExecuteContext({
+					parameters: updateSleepModeParameters({ [field]: value }),
+				});
+				await assert.rejects(
+					new Trmnl().execute.call(context),
+					field === 'sleepStartTime' ? /Sleep Start/ : /Sleep End/,
+				);
+				assert.equal(requests.length, 0);
+			}
+		}
+	});
+
+	it('keeps decimal sleep times and item pairing after an invalid expression', async () => {
+		const { requests, result } = await executeWith({
+			parametersByItem: [
+				updateSleepModeParameters({ sleepEndTime: false }),
+				updateSleepModeParameters({ sleepStartTime: ' 000 ', sleepEndTime: '1439' }),
+			],
+			continueOnFail: true,
+			inputItems: [{ json: {} }, { json: {} }],
+		});
+		assert.equal(requests.length, 1);
+		assert.deepEqual(requests[0].options.body, {
+			sleep_mode_enabled: true,
+			sleep_start_time: 0,
+			sleep_end_time: 1439,
+		});
+		assert.deepEqual(result[0][0], {
+			json: { error: 'Sleep End must be an integer from 0 to 1439.' },
+			pairedItem: { item: 0 },
+		});
+		assert.deepEqual(result[0][1].pairedItem, { item: 1 });
+	});
+
 	it('lists Playlist Items as individual items while preserving every returned field', async () => {
 		const httpResponse = loadFixture('account-playlist-items-list.json');
 		const { result, requests } = await executeWith({

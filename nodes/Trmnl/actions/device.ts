@@ -1,6 +1,7 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
+import { deviceInteger } from '../helpers/deviceManagement';
 import { trmnlAccountApiRequest } from '../transport';
 import { getNumericId, normalizeResponse } from '../utils';
 
@@ -29,10 +30,9 @@ function getMinuteOfDay(
 	name: string,
 	displayName: string,
 ): number {
-	const value = executeFunctions.getNodeParameter(name, itemIndex);
-	const numericValue = Number(value);
+	const minute = deviceInteger(executeFunctions.getNodeParameter(name, itemIndex));
 
-	if (value === '' || !Number.isInteger(numericValue) || numericValue < 0 || numericValue > 1439) {
+	if (minute === undefined || minute < 0 || minute > 1439) {
 		throw new NodeOperationError(
 			executeFunctions.getNode(),
 			`${displayName} must be an integer from 0 to 1439.`,
@@ -40,7 +40,7 @@ function getMinuteOfDay(
 		);
 	}
 
-	return numericValue;
+	return minute;
 }
 
 export async function listDevices(
