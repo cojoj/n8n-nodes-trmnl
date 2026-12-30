@@ -1,11 +1,21 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 
-import { analytics, pluginErrors, searchInsights, uninstallFeedback } from '../helpers/author';
+import {
+	analytics,
+	authorPlugins,
+	pluginErrors,
+	searchInsights,
+	uninstallFeedback,
+} from '../helpers/author';
 import { requestAccountData } from '../transport';
 import { accepted } from '../utils';
 
 type Operation =
-	'getAnalytics' | 'listSearchInsights' | 'listPluginErrors' | 'getUninstallFeedback';
+	| 'getAnalytics'
+	| 'listSearchInsights'
+	| 'listPlugins'
+	| 'listPluginErrors'
+	| 'getUninstallFeedback';
 
 export async function readAuthor(
 	ctx: IExecuteFunctions,
@@ -27,6 +37,10 @@ export async function readAuthor(
 	switch (operation) {
 		case 'getAnalytics':
 			return read('/api/analytics', 'reading author analytics', analytics);
+		case 'listPlugins':
+			return read('/api/my_plugins', 'listing authored plugins', (data) =>
+				authorPlugins(data, parameters.includeAuthorIntegration === true),
+			);
 		case 'listSearchInsights':
 			return read('/api/search_insights', 'listing search insights', searchInsights);
 		case 'listPluginErrors':

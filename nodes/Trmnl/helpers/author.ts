@@ -171,3 +171,80 @@ export function uninstallFeedback(data: unknown, includeText: boolean): IDataObj
 		},
 	];
 }
+
+const integrationUrls = [
+	'installation_url',
+	'plugin_management_url',
+	'plugin_markup_url',
+	'installation_success_webhook_url',
+	'uninstallation_webhook_url',
+	'knowledge_base_url',
+];
+
+export function authorPlugins(
+	data: unknown,
+	includeIntegration: boolean,
+): IDataObject[] | undefined {
+	if (!Array.isArray(data)) return;
+	const items: IDataObject[] = [];
+	const ids = new Set<number>();
+	for (const row of data) {
+		if (!accepted(row)) return;
+		const {
+			id,
+			name,
+			keyname,
+			plugin_type,
+			status,
+			category,
+			description,
+			refresh_every,
+			no_screen_padding,
+			created_at,
+			updated_at,
+		} = row;
+		if (
+			!count(id) ||
+			!id ||
+			ids.has(id) ||
+			!nonEmpty(name) ||
+			!nonEmpty(keyname) ||
+			plugin_type !== 'third_party' ||
+			typeof status !== 'string' ||
+			!['development', 'in_review', 'published'].includes(status) ||
+			!Array.isArray(category) ||
+			!category.every(nonEmpty) ||
+			!nullableText(description) ||
+			!count(refresh_every) ||
+			typeof no_screen_padding !== 'boolean' ||
+			!isTimestamp(created_at) ||
+			!isTimestamp(updated_at)
+		)
+			return;
+		ids.add(id);
+		const item: IDataObject = {
+			id,
+			name,
+			keyname,
+			plugin_type,
+			status,
+			category,
+			description,
+			refresh_every,
+			no_screen_padding,
+			created_at,
+			updated_at,
+		};
+		if (includeIntegration) {
+			if (!nonEmpty(row.client_id)) return;
+			item.client_id = row.client_id;
+			for (const field of integrationUrls) {
+				const value = row[field];
+				if (!nullableText(value)) return;
+				item[field] = value;
+			}
+		}
+		items.push(item);
+	}
+	return items;
+}

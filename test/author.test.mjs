@@ -293,3 +293,107 @@ describe('Author feedback', () => {
 		}
 	});
 });
+
+const mine = { resource: 'author', operation: 'listPlugins' };
+const integration = { ...mine, includeAuthorIntegration: true };
+const authored = {
+	id: 19,
+	name: 'Example',
+	keyname: 'example',
+	category: ['Example'],
+	plugin_type: 'third_party',
+	status: 'development',
+	description: null,
+	refresh_every: 15,
+	no_screen_padding: false,
+	created_at: timestamp,
+	updated_at: timestamp,
+};
+const linked = {
+	...authored,
+	client_id: 'synthetic-client',
+	installation_url: 'https://example.invalid/' + privateText,
+	installation_success_webhook_url: null,
+	plugin_management_url: null,
+	plugin_markup_url: null,
+	uninstallation_webhook_url: null,
+	knowledge_base_url: null,
+};
+describe('Authored plugins', () => {
+	it('exposes only the fixed integration switch for the account catalog', () => {
+		const description = new Trmnl().description;
+		const field = description.properties.find((p) => p.name === 'includeAuthorIntegration');
+		assert.equal(field.noDataExpression, true);
+		assert.equal(field.default, false);
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const node = reloadNode({
+				parameters: { ...integration, includeAuthorMessages: true, includeFeedbackText: true },
+				typeVersion,
+			});
+			assert.deepEqual(node.parameters, integration);
+			assert.deepEqual(
+				description.credentials
+					.filter((c) => NodeHelpers.displayParameter(node.parameters, c, node, description))
+					.map((c) => c.name),
+				['trmnlAccountApi'],
+			);
+		}
+	});
+	it('reads the author endpoint once without fetching configured URLs', async () => {
+		const t = setup(integration, ok([linked]));
+		await t.run();
+		assert.equal(t.requests.length, 1);
+		const [{ authentication, options }] = t.requests;
+		assert.equal(authentication, 'trmnlAccountApi');
+		assert.equal(options.method, 'GET');
+		assert.equal(options.url, 'https://trmnl.com/api/my_plugins');
+		assert.equal(options.disableFollowRedirect, true);
+		assert.equal(options.ignoreHttpStatusErrors, true);
+	});
+	it('returns all statuses in order without credentials or unrequested URLs', async () => {
+		const entries = ['development', 'in_review', 'published'].map((status, i) => ({
+			...linked,
+			id: i + 1,
+			keyname: 'example' + i,
+			status,
+			client_secret: 'ignored',
+		}));
+		for (const includeAuthorIntegration of [true, false, undefined, 1, 'true', '={{ true }}']) {
+			const rows = await setup({ ...mine, includeAuthorIntegration }, ok(entries)).run();
+			assert.deepEqual(
+				rows,
+				entries.map(({ id, status, keyname }) => ({
+					json: { ...(includeAuthorIntegration === true ? linked : authored), id, status, keyname },
+					pairedItem: { item: 0 },
+				})),
+			);
+		}
+		assert.deepEqual(await setup(mine, ok([])).run(), []);
+	});
+	it('rejects malformed entries and duplicate IDs without echoing integration details', async () => {
+		for (const data of [
+			null,
+			{},
+			[null],
+			[linked, linked],
+			...[
+				{ id: 0 },
+				{ name: '' },
+				{ status: 'other' },
+				{ plugin_type: 'recipe' },
+				{ refresh_every: -1 },
+				{ category: [1] },
+				{ description: 0 },
+				{ created_at: 'invalid' },
+				{ updated_at: 'invalid' },
+				{ client_id: null },
+				{ plugin_management_url: { privateText } },
+			].map((edits) => [{ ...linked, ...edits }]),
+		]) {
+			await assert.rejects(
+				setup(integration, ok(data)).run,
+				(e) => e instanceof NodeApiError && !JSON.stringify({ ...e }).includes(privateText),
+			);
+		}
+	});
+});
