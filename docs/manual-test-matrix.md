@@ -310,6 +310,16 @@ Use the Account API. Compare the output with separate authenticated reads.
 | MT-87 | App → List | Compare the app keys and installation flags with `/api/apps`. |
 | MT-88 | App → List Installations | Check each active installation against `/api/apps/installations`. An empty list returns no items. |
 
+## Author analytics
+
+Use the Account API. Do not copy search text or account statistics into test logs.
+
+<!-- prettier-ignore -->
+| ID | Operation | Expected result |
+| --- | --- | --- |
+| MT-89 | Author → Get Analytics | Compare totals, plugins, health and daily counts with `/api/analytics`. Keep null percentages. |
+| MT-90 | Author → List Search Insights | Compare each term and demand band with `/api/search_insights` in order. |
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.

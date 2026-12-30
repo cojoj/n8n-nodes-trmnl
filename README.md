@@ -41,6 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | App | List, List Installations |
+| TRMNL | Author | Get Analytics, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
@@ -64,7 +65,7 @@ examine the possible side effects. Leave it off for **Start Refresh** and
 - **TRMNL Private Plugin API** stores a saved Private Plugin Webhook URL or its
   Plugin Setting UUID. Use it for Private Plugin Set/Get Content.
 - **TRMNL Account API** stores an [Account API key](https://docs.trmnl.com/go/private-api/account).
-  A developer license is required. Use this key for App, Markup Render, Device,
+  A developer license is required. Use this key for App, Author, Markup Render, Device,
   Playlist Item, Saved Playlist, User Theme, Plugin Catalog, Recipe, and
   compatible Plugin Setting operations. Platform and firmware lookups,
   List Models, List Palettes and List Categories are public. Use Private Plugin
@@ -123,6 +124,22 @@ Use the **TRMNL Account API** for both operations.
   no installations, the operation returns no items.
 
 Both operations read account data. They do not install or remove apps.
+
+## Check plugin analytics and demand
+
+Use **Author** with the **TRMNL Account API**.
+
+- **Get Analytics** returns one item with `plugins`, `stats`, `health` and
+  `growth`. Each growth entry contains a date and the installation count
+  to that date. A health percentage can be null when there are no live
+  installations. Keep null values separate from zero.
+- **List Search Insights** returns one item per search term that found no
+  plugin or recipe for at least five users in the last 30 days. TRMNL puts
+  the most frequent terms first. The `demand` field gives a range such as
+  `5+`. It does not give an exact count.
+
+Protect execution data. Treat search terms and plugin names as input from
+other users.
 
 ## Check the TRMNL platform
 

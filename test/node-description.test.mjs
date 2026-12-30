@@ -16,6 +16,7 @@ describe('TRMNL node description', () => {
 		});
 		for (const label of [
 			'App',
+			'Author',
 			'Device',
 			'Markup',
 			'Platform',
@@ -44,6 +45,7 @@ describe('TRMNL node description', () => {
 			show: {
 				resource: [
 					'app',
+					'author',
 					'device',
 					'markup',
 					'playlistItem',

@@ -3,6 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { listApps } from './actions/app';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
+import { readAuthor } from './actions/author';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
 import { manageDevice } from './actions/deviceManagement';
 import {
@@ -75,6 +76,8 @@ async function routeJsonOperation(
 	operation: string,
 	callback?: AsyncCallback,
 ): Promise<IDataObject[]> {
+	if (resource === 'author' && (operation === 'getAnalytics' || operation === 'listSearchInsights'))
+		return readAuthor(this, itemIndex, operation);
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
 		return listApps(this, itemIndex, operation);
 	if (resource === 'asyncPolling' && operation === 'sendCallback' && callback) {
