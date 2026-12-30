@@ -6,6 +6,7 @@ export function nodeForError(node: INode): INode {
 	if (
 		node.parameters?.themeShare === undefined &&
 		node.parameters?.discoveryCursor === undefined &&
+		node.parameters?.recipeCustomFields === undefined &&
 		node.parameters?.pluginFields === undefined &&
 		node.parameters?.pluginChanges === undefined
 	)
@@ -13,6 +14,7 @@ export function nodeForError(node: INode): INode {
 	const parameters = { ...node.parameters };
 	delete parameters.themeShare;
 	delete parameters.discoveryCursor;
+	delete parameters.recipeCustomFields;
 	delete parameters.pluginFields;
 	delete parameters.pluginChanges;
 	return { ...node, parameters };

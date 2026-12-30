@@ -76,8 +76,26 @@ export const discoveryProperties: INodeProperties[] = [
 				description: 'Find published community recipes',
 				action: 'Search recipes',
 			},
+			{
+				name: 'Verify Custom Fields',
+				value: 'verifyCustomFields',
+				description: 'Check the YAML for a recipe form without saving it',
+				action: 'Verify recipe custom fields',
+			},
 		],
 		default: 'search',
+	},
+	{
+		displayName: 'Custom Fields (YAML)',
+		name: 'recipeCustomFields',
+		type: 'string',
+		typeOptions: { rows: 8 },
+		default: '',
+		required: true,
+		placeholder: '- keyname: greeting\n  field_type: string\n  name: Greeting',
+		displayOptions: { show: { resource: recipes, operation: ['verifyCustomFields'] } },
+		description:
+			'Supply the YAML list under custom_fields. Omit the custom_fields key and any credentials.',
 	},
 	{
 		displayName: 'Plugin ID or Keyname',

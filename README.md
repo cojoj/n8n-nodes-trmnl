@@ -46,7 +46,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
-| TRMNL | Recipe | Search, Get, Get Markup, Install |
+| TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -164,6 +164,29 @@ sizes exist, `markups` is empty.
 Search and Get do not install plugins or change playlists. Get Markup
 returns literal Liquid. Review community source before you use it.
 Protect n8n execution data that contains account results, cursors or source.
+
+### Verify recipe custom fields
+
+Use **Recipe → Verify Custom Fields** with the **TRMNL Account API** to
+check a recipe form before you publish it. In **Custom Fields (YAML)**,
+enter the list under `custom_fields`. Omit the parent key. For example, use
+this list for a greeting field.
+
+```yaml
+- keyname: greeting
+  field_type: string
+  name: Greeting
+```
+
+TRMNL checks the list without saving it. You do not need a recipe ID.
+Send only field definitions. Keep credentials and personal data out of
+the YAML. n8n saves literal inputs in the workflow.
+
+Use `{{ $json.valid }}` in an **If** node. Invalid YAML returns
+`valid: false` and an `errors` array. The node replaces unknown messages
+with a generic diagnostic to protect input data. Request failures use
+the n8n error path. Check for duplicate keynames and unsupported field
+types separately. TRMNL can accept both.
 
 ## Install and manage plugins
 

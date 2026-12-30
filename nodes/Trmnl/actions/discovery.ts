@@ -6,6 +6,7 @@ import {
 	catalogItem,
 	dateSorts,
 	type DiscoveryResource,
+	fieldVerification,
 	nonEmpty,
 	keywordSorts,
 	recipeMarkup,
@@ -57,6 +58,24 @@ export async function discovery(
 				return rows.map((category) => ({ category }));
 			},
 		);
+	}
+
+	if (!plugin && operation === 'verifyCustomFields') {
+		const yaml = param('recipeCustomFields');
+		if (!nonEmpty(yaml)) throw fail('Supply the custom fields as a YAML list.');
+		const result = await requestAccountData(
+			ctx,
+			{
+				method: 'POST',
+				url: '/api/plugin_settings/custom_fields/verifications',
+				ignoreHttpStatusErrors: true,
+				body: { custom_fields: yaml },
+			},
+			{ ...context, operationLabel: 'verifying recipe custom fields' },
+			(status, data, body) =>
+				status === 200 && accepted(body) ? fieldVerification(data) : undefined,
+		);
+		return [result];
 	}
 
 	const base = plugin ? '/api/plugins' : '/api/recipes';

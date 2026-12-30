@@ -252,6 +252,16 @@ Retry On Fail. Use an independent API read to check each change.
 Delete only the disposable instances. Verify the original plugin settings,
 playlist IDs, order, appearance, schedules, saved playlists and switches.
 
+### MT-77 · Recipe → Verify Custom Fields
+
+1. Use the Account API and the example list in the README. Check that the
+   result has `valid: true` and an empty `errors` array.
+2. Remove `name`. Check that the operation returns `valid: false` with
+   a message about required fields on the regular output.
+3. Use an expression to supply malformed YAML. Check that the syntax
+   error omits the input. Verify that blank input fails before HTTP.
+4. Confirm that verification requires no recipe ID and saves no settings.
+
 ## Cleanup
 
 - Restore or delete disposable TRMNL targets.
