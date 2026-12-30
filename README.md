@@ -594,6 +594,8 @@ Use a flat file map or an original TRMNL ZIP. Include `settings.yml`.
 Optional files are `full.liquid`, `half_horizontal.liquid`,
 `half_vertical.liquid`, `quadrant.liquid`, and `shared.liquid`.
 The node limits the ZIP and the total file content to 10 MiB each.
+The ZIP size must match the input binary metadata. If it differs,
+get a fresh copy before you import the archive.
 It rejects folders, encrypted files, and unsupported ZIP layouts.
 
 Before an import, save a separate backup of the target. Review the

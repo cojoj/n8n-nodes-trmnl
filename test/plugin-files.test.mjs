@@ -93,9 +93,10 @@ function setup(parameters, responses = [], input = archive, options = {}) {
 		if (reply instanceof Error) throw reply;
 		return reply;
 	};
+	const source = Buffer.isBuffer(input) ? input : archive;
 	context.helpers.assertBinaryData = () => ({
-		data: archive.toString('base64'),
-		bytes: archive.length,
+		data: source.toString('base64'),
+		bytes: source.length,
 	});
 	context.helpers.getBinaryDataBuffer = async (i, name) => {
 		reads.push([i, name]);
@@ -282,6 +283,21 @@ describe('Plugin files and backups', () => {
 		assert.equal(request.headers['Content-Type'], 'multipart/form-data; boundary=' + prefix + 'x');
 		assert.ok(request.body.includes(body));
 		assert.equal(archiveRequest(Buffer.from(prefix + 'x'.repeat(70))), undefined);
+	});
+	it('rejects a valid ZIP when storage returns a different size before any HTTP request', async () => {
+		for (const bytes of [archive.length - 1, archive.length + 1]) {
+			const t = setup(upload, replies);
+			t.context.helpers.assertBinaryData = () => ({ id: 'store', bytes });
+			await assert.rejects(t.run, /ZIP/);
+			assert.deepEqual(t.reads, [[0, 'backup']]);
+			assert.equal(t.calls.length, 0);
+		}
+	});
+	it('rejects a changed inline ZIP before the ownership read', async () => {
+		const t = setup(upload, replies);
+		t.context.helpers.assertBinaryData = () => ({ data: archive.subarray(1).toString('base64') });
+		await assert.rejects(t.run, /ZIP/);
+		assert.equal(t.calls.length, 0);
 	});
 	it('rejects invalid IDs, unsupported names, blank settings, invalid UTF-8 and duplicate keys before HTTP', async () => {
 		for (const p of [

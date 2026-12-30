@@ -3,6 +3,7 @@ import { NodeOperationError } from 'n8n-workflow';
 import { bookingSettings } from '../helpers/roomBooking';
 import { requestAccountData } from '../transport';
 import { accepted, nodeForError } from '../utils';
+import { readBinaryInput } from './binaryInput';
 import { appTarget } from './app';
 
 const maxBytes = 2 * 1024 * 1024;
@@ -27,20 +28,8 @@ function supported(bytes: Buffer) {
 
 async function logoInput(ctx: IExecuteFunctions, index: number) {
 	const field = ctx.getNodeParameter('bookingLogoField', index, 'data');
-	if (typeof field !== 'string' || !field.trim()) return;
-	const binary = ctx.helpers.assertBinaryData(index, field);
-	const size = binary.id
-		? (binary.bytes ?? (await ctx.helpers.getBinaryMetadata(binary.id)).fileSize)
-		: Buffer.byteLength(binary.data, 'base64');
-	if (
-		!Number.isSafeInteger(size) ||
-		size <= 0 ||
-		size > maxBytes ||
-		(binary.bytes !== undefined && binary.bytes !== size)
-	)
-		return;
-	const bytes = await ctx.helpers.getBinaryDataBuffer(index, field);
-	if (bytes.length !== size || !supported(bytes)) return;
+	const bytes = await readBinaryInput(ctx, index, field, maxBytes);
+	if (!bytes || !supported(bytes)) return;
 	return bytes.toString('base64');
 }
 
