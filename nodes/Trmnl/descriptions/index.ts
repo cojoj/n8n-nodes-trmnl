@@ -26,6 +26,7 @@ const resourceProperty: INodeProperties = {
 			name: 'Markup',
 			value: 'markup',
 		},
+		{ name: 'Platform', value: 'platform' },
 		{
 			name: 'Playlist Item',
 			value: 'playlistItem',
@@ -51,6 +52,28 @@ export const trmnlProperties: INodeProperties[] = [
 	...asyncPollingProperties,
 	...deviceProperties,
 	...discoveryProperties,
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['platform'] } },
+		options: [
+			{
+				name: 'Get Framework',
+				value: 'getFramework',
+				description: 'Read the latest framework version and release dates',
+				action: 'Get platform framework versions',
+			},
+			{
+				name: 'Get Server IPs',
+				value: 'getServerIps',
+				description: 'Read the public IPv4 and IPv6 addresses used for plugin polling',
+				action: 'Get platform polling addresses',
+			},
+		],
+		default: 'getFramework',
+	},
 	...playlistItemProperties,
 	...pluginSettingProperties,
 	...pluginManagementProperties,

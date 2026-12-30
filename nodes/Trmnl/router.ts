@@ -13,6 +13,7 @@ import {
 import { discovery } from './actions/discovery';
 import { listDisplayCatalog, listUserThemes } from './actions/displayCatalog';
 import { readFirmware } from './actions/firmware';
+import { getPlatform } from './actions/platform';
 import { editPlaylist } from './actions/playlistEdit';
 import { transferPluginFiles } from './actions/pluginFiles';
 import { managePlugin } from './actions/pluginManagement';
@@ -84,6 +85,8 @@ async function routeJsonOperation(
 			operation === 'listFlashFirmware')
 	)
 		return readFirmware(this, itemIndex, operation);
+	if (resource === 'platform' && (operation === 'getFramework' || operation === 'getServerIps'))
+		return [await getPlatform(this, itemIndex, operation)];
 	if (resource === 'device' && (operation === 'listModels' || operation === 'listPalettes'))
 		return await listDisplayCatalog(this, itemIndex, operation);
 

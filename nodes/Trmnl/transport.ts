@@ -334,12 +334,14 @@ function getApiErrorMessage(
 
 	if (context.credentialBoundary === 'public' && context.resource !== 'markup') {
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		let message = 'TRMNL could not read the public display catalog';
+		if (context.resource === 'platform') message = 'TRMNL could not read public platform data';
+		else if (context.target === 'firmware catalog')
+			message = 'TRMNL could not read the public firmware catalog';
+		else if (context.resource === 'pluginCatalog')
+			message = 'TRMNL could not list plugin categories';
 		return (
-			(context.target === 'firmware catalog'
-				? 'TRMNL could not read the public firmware catalog'
-				: context.resource === 'pluginCatalog'
-					? 'TRMNL could not list plugin categories'
-					: 'TRMNL could not read the public display catalog') +
+			message +
 			status +
 			'.' +
 			(context.playlistCheck ? ' ' + playlistCheckGuidance(context.playlistCheck) : '') +
@@ -843,6 +845,8 @@ export async function requestPublicData<T>(
 		| '/api/models'
 		| '/api/palettes'
 		| '/api/categories'
+		| '/api/framework'
+		| '/api/ips'
 		| '/api/firmware'
 		| `/api/firmware/${string}`,
 	context: Omit<TrmnlApiRequestContext, 'credentialBoundary'>,

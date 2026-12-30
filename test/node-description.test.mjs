@@ -17,6 +17,7 @@ describe('TRMNL node description', () => {
 		for (const label of [
 			'Device',
 			'Markup',
+			'Platform',
 			'Playlist Item',
 			'Plugin Catalog',
 			'Plugin Setting',
