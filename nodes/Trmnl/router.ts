@@ -57,7 +57,11 @@ import { getPrivatePluginContent, setPrivatePluginContent } from './actions/priv
 import { recoverPlugin } from './actions/recovery';
 import { getRefresh, startRefresh } from './actions/refresh';
 import { savedPlaylist } from './actions/savedPlaylist';
-import { readRoomBooking, updateBookingSettings } from './actions/roomBooking';
+import {
+	getBookingConnectUrl,
+	readRoomBooking,
+	updateBookingSettings,
+} from './actions/roomBooking';
 import { userTheme } from './actions/userTheme';
 
 export async function routeTrmnlOperation(
@@ -109,6 +113,8 @@ async function routeJsonOperation(
 			operation === 'listIntegrations')
 	)
 		return readRoomBooking(this, itemIndex, operation);
+	if (resource === 'roomBooking' && operation === 'getConnectUrl')
+		return [await getBookingConnectUrl(this, itemIndex)];
 	if (resource === 'roomBooking' && (operation === 'getCalendar' || operation === 'listBookings'))
 		return readBookingEvents(this, itemIndex, operation);
 	if (

@@ -51,7 +51,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, Get Connect URL, List Bookings, List Calendars, List Calendar Screens, List Collections, List Collection Screens, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo, Create Calendar, Refetch Calendar, Update Calendar, Delete Calendar, Create Collection, Update Collection, Delete Collection |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -250,6 +250,14 @@ Use the **TRMNL Account API** with `read`. Find the `room_booking` entry in
 Lists return one item per entry and no items for an empty list. The node
 omits feed URLs, booking tokens, display links, account labels, email
 fields and raw sync errors. Calendar and collection names are included.
+
+### Find the integration page
+
+Use **Get Connect URL** with a Google or Microsoft user or workspace.
+Open `integrations_url` in a browser signed in to TRMNL. The account
+owner starts the connection there and grants access with the provider.
+The `url` and `method` fields describe a protected form. The node only
+reads the form details. It does not submit the form or connect an account.
 
 ### Check a room calendar
 
