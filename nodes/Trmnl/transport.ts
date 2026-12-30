@@ -32,6 +32,7 @@ export type TrmnlApiRequestContext = {
 	write?: boolean;
 	playlistCheck?: 'before' | 'after';
 	pluginPhase?: 'before' | 'write' | 'after';
+	profilePhase?: 'before' | 'write' | 'after';
 	filePhase?: 'export' | 'before' | 'write' | 'after';
 	themePhase?: 'before' | 'write' | 'after';
 	devicePhase?: 'before' | 'write' | 'after';
@@ -372,6 +373,11 @@ function pluginGuidance({
 		: 'The plugin change may have been applied. Check Plugin Setting List and Get Details before repeating it. Leave Retry On Fail off.';
 }
 
+function profileGuidance(phase: NonNullable<TrmnlApiRequestContext['profilePhase']>) {
+	if (phase === 'before') return 'No profile update was sent.';
+	return 'The profile may have changed. Check Get Profile before repeating it. Leave Retry On Fail off.';
+}
+
 function getApiErrorMessage(
 	context: TrmnlApiRequestContext,
 	statusCode: number | undefined,
@@ -427,6 +433,24 @@ function getApiErrorMessage(
 			'. ' +
 			fileGuidance(context.filePhase) +
 			advice
+		);
+	}
+
+	if (context.profilePhase) {
+		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
+		let advice = '';
+		if (statusCode === 401 || statusCode === 403)
+			advice = ' Check profile access for this Account API key.';
+		if (statusCode === 422) advice = ' Check the selected values in TRMNL.';
+		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the profile');
+		return (
+			'TRMNL request failed while ' +
+			context.operationLabel +
+			status +
+			'.' +
+			advice +
+			' ' +
+			profileGuidance(context.profilePhase)
 		);
 	}
 
@@ -827,6 +851,7 @@ function invalidApiResponse(
 	let guidance = '';
 	if (context.filePhase) guidance = ' ' + fileGuidance(context.filePhase);
 	else if (context.pluginPhase) guidance = ' ' + pluginGuidance(context);
+	else if (context.profilePhase) guidance = ' ' + profileGuidance(context.profilePhase);
 	else if (context.themePhase) guidance = ' ' + themeGuidance(context.themePhase);
 	else if (context.devicePhase) guidance = ' ' + deviceGuidance(context);
 	else if (context.playlistCheck) guidance = ' ' + playlistCheckGuidance(context.playlistCheck);

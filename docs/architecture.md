@@ -38,10 +38,17 @@ Resolve Account API and Private Plugin credentials once for each item. Pass
 the result to the HTTP helper. Without it, the helper evaluates credential
 expressions against the first item in the batch.
 
-Only Account Get Profile reads `GET /api/me`. TRMNL can echo the API
+Account Get Profile and Update Profile read `GET /api/me`. TRMNL can echo the API
 key. Build a new record from validated scalar fields. Exclude the key,
 unknown fields and raw response data. Require a fixed switch for names
-and email addresses.
+and email addresses in Get Profile output.
+
+Update Profile requires a fixed confirmation and a matching account ID.
+Send selected fields only. Translate explicit clear options to null.
+Verify the response and a second read against the original profile with
+the same credential. Check the login email and unselected fields too.
+Accept the requested time zone in Rails or IANA form. Return field names
+without their values and keep personal data out of errors.
 
 The Account API credential test sends one `GET /api/devices` request with
 redirects disabled. It accepts a device list or an HTTP 403 with a recognized

@@ -40,7 +40,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | Node | Resource | Operations |
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
-| TRMNL | Account | Get Profile |
+| TRMNL | Account | Get Profile, Update Profile |
 | TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Push Fleet, Push Fleet Device, Remove Fleet Device, Remove Fleet Master, Set Fleet Master, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
@@ -90,7 +90,7 @@ that TRMNL permits. Give the key access to the selected device or plugin.
 | Device → List Firmware, Get Firmware and List Flash Firmware                         | None                 |
 | Plugin Catalog → List Categories                                                     | None                 |
 | Platform → Get Framework and Get Server IPs                                          | None                 |
-| Account → Get Profile                                                                | `profile`            |
+| Account → Get Profile, Update Profile                                                | `profile`            |
 | App → Install, fleet membership, settings, alerts and pushes                         | `apps`               |
 | App → Uninstall                                                                      | `delete`             |
 | Room Booking → Update Settings and logo changes                                      | `apps`               |
@@ -125,7 +125,7 @@ they send a request. This includes saved workflows that previously passed
 a one-element array. Use a positive integer or a string of digits.
 If an expression returns a list, select the intended device ID explicitly.
 
-## Read the account profile
+## Manage the account profile
 
 Use **Account → Get Profile** with the **TRMNL Account API**. It returns
 the account ID, locale, time zone, UTC offset and title bar setting.
@@ -135,6 +135,19 @@ Enable **Include Personal Data** only if you need names, email addresses
 or the account name. Protect saved executions. TRMNL can return the API
 key in the profile response. The node omits that field in both modes.
 The credential test still uses the device list.
+
+Use **Account → Update Profile** with the numeric ID from **Get Profile**.
+Back up the profile first. Enter **Expected Account ID** and select only
+the fields to change in **Profile Changes**. Use **Clear Account Name**
+or **Clear Notification Email** to remove a value. A blank string fails
+validation. Use an IANA or Rails name for the time zone.
+
+Check the recipient of low battery alerts. The title bar setting applies
+to every screen. Enable **Confirm Profile Update** and leave **Retry On Fail**
+off. The node checks the account, sends one update per item and verifies
+the saved values. It returns the account ID and field names without
+personal values. If verification fails, check **Get Profile** before
+another update. Protect workflow inputs and saved execution data.
 
 ## Manage app installations
 

@@ -360,6 +360,7 @@ only the test installation and verify the original state afterwards.
 | MT-133 | Plugin Setting → Generate Featured Image | Back up the playlists and settings. Use a disposable private plugin with static test markup and no personal data. Confirm generation and check for `generating`. |
 | MT-134 | Plugin Setting → Remove Featured Image | Wait for the disposable render. Confirm removal and verify a second attempt reports HTTP 422. Delete the test plugin and compare the backups. |
 | MT-135 | Playlist Item → Duplicate | Back up all playlists, schedules and plugin settings. Duplicate a hidden disposable plugin on a test device. Compare the returned IDs and visibility with independent reads. Delete both test instances and check the backups. |
+| MT-136 | Account → Update Profile | Back up the profile in memory. Confirm that a wrong expected ID blocks the write. Submit the existing title bar setting and check the complete profile independently. Keep the key and personal values out of results and logs. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

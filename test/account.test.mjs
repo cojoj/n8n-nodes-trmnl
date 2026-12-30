@@ -155,3 +155,255 @@ describe('Account profile', () => {
 		assert.ok(!JSON.stringify(rows.slice(0, 2)).includes(identity.email));
 	});
 });
+
+const change = {
+	resource: 'account',
+	operation: 'updateProfile',
+	expectedAccountId: '91',
+	profileChanges: { title_bar_enabled: true },
+	confirmProfileUpdate: true,
+};
+const updated = { ...user, title_bar_enabled: true };
+function write(parameters, replies = [], options = {}) {
+	const { context, run } = setup(parameters, undefined, { continueOnFail: true, ...options });
+	const calls = [];
+	context.helpers.httpRequestWithAuthentication = async (auth, req, opts) => {
+		calls.push({ auth, req, key: opts.credentialsDecrypted.data.apiKey });
+		const reply = replies[calls.length - 1];
+		if (reply instanceof Error) throw reply;
+		return reply;
+	};
+	return { context, calls, run };
+}
+describe('Account profile updates', () => {
+	it('keeps false, explicit clears and the fixed confirmation separate from profile reads', () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const params = {
+				...change,
+				profileChanges: { title_bar_enabled: false, clearAccountName: true },
+			};
+			assert.deepEqual(
+				reloadNode({ typeVersion, parameters: { ...detailed, ...params } }).parameters,
+				params,
+			);
+			assert.deepEqual(
+				reloadNode({ typeVersion, parameters: { ...params, ...detailed } }).parameters,
+				detailed,
+			);
+		}
+		const field = new Trmnl().description.properties.find((p) => p.name === 'confirmProfileUpdate');
+		assert.equal(field.noDataExpression, true);
+		assert.equal(field.default, false);
+	});
+	it('writes only selected values and verifies the saved profile without returning personal data', async () => {
+		const values = {
+			first_name: 'Test',
+			last_name: 'Person',
+			account_name: 'Team',
+			locale: 'de',
+			time_zone: 'Europe/Berlin',
+			title_bar_enabled: false,
+			low_battery_notification_email: 'alerts@example.invalid',
+		};
+		const saved = {
+			...user,
+			...values,
+			name: 'Test Person',
+			time_zone: 'Berlin',
+			time_zone_iana: 'Europe/Berlin',
+			utc_offset: 3600,
+		};
+		const { run, calls } = write(
+			{ ...change, profileChanges: values, includeProfileDetails: true },
+			[ok(updated), ok(saved), ok(saved)],
+			{ continueOnFail: false },
+		);
+		const [result] = await run();
+		assert.deepEqual(result, {
+			json: { operation: 'updateProfile', success: true, id: 91, fields: Object.keys(values) },
+			pairedItem: { item: 0 },
+		});
+		assert.deepEqual(
+			calls.map((c) => [c.req.method, c.req.body]),
+			[
+				['GET', undefined],
+				['PATCH', values],
+				['GET', undefined],
+			],
+		);
+		for (const { auth, req, key } of calls) {
+			assert.equal(auth, 'trmnlAccountApi');
+			assert.equal(key, 'user_test');
+			assert.equal(req.url, 'https://trmnl.com/api/me');
+			assert.ok(req.ignoreHttpStatusErrors && req.disableFollowRedirect && req.returnFullResponse);
+		}
+	});
+	it('sends null only for explicit clear switches', async () => {
+		const params = {
+			...change,
+			profileChanges: { clearAccountName: true, clearNotificationEmail: true },
+		};
+		const { run, calls } = write(params, [
+			ok({
+				...user,
+				account_name: 'Example',
+				low_battery_notification_email: 'test@example.invalid',
+			}),
+			ok(user),
+			ok(user),
+		]);
+		assert.ok((await run())[0].json.success);
+		assert.deepEqual(calls[1].req.body, {
+			account_name: null,
+			low_battery_notification_email: null,
+		});
+		const stale = write(params);
+		stale.context.getNode().parameters.profileChanges = '={{$json}}';
+		assert.ok((await stale.run())[0].json.error);
+		assert.equal(stale.calls.length, 0);
+	});
+	it('rejects invalid fields, account IDs, retries and dynamic confirmation before HTTP', async () => {
+		for (const patch of [
+			...[false, 'true', 1, '={{true}}', undefined].map((confirmProfileUpdate) => ({
+				confirmProfileUpdate,
+			})),
+			...['91/other', null, 0, 1.2].map((expectedAccountId) => ({ expectedAccountId })),
+			...[
+				{},
+				[],
+				null,
+				{ api_key: echoed },
+				{ email: echoed },
+				{ password: echoed },
+				{ locale: ' ' },
+				{ first_name: 12 },
+				{ last_name: 'a\nb' },
+				{ title_bar_enabled: 'false' },
+				{ time_zone: null },
+				{ clearAccountName: false },
+				{ account_name: 'a', clearAccountName: true },
+				{ account_name: '' },
+				{ low_battery_notification_email: 'a@b,c@d' },
+				{ low_battery_notification_email: 'abc' },
+				{ low_battery_notification_email: 'a@b', clearNotificationEmail: true },
+			].map((profileChanges) => ({ profileChanges })),
+		]) {
+			const { run, calls } = write({ ...change, ...patch });
+			const [failed] = await run();
+			assert.ok(failed.json.error);
+			assert.equal(JSON.stringify(failed).includes(echoed), false);
+			assert.equal(calls.length, 0);
+		}
+		const retry = write(change);
+		retry.context.getNode().retryOnFail = true;
+		assert.match((await retry.run())[0].json.error, /Retry On Fail/);
+		assert.equal(retry.calls.length, 0);
+	});
+	it('refuses a credential or echoed API key in a proposed name before the write', async () => {
+		for (const value of [echoed, 'user_test']) {
+			const { run, calls } = write(
+				{ ...change, profileChanges: { account_name: 'Prefix ' + value } },
+				[ok(user)],
+			);
+			const [result] = await run();
+			assert.ok(result.json.error);
+			assert.equal(JSON.stringify(result).includes(value), false);
+			assert.deepEqual(
+				calls.map((c) => c.req.method),
+				['GET'],
+			);
+		}
+	});
+	it('refuses another account, incomplete profiles and echoed keys before writing', async () => {
+		for (const reply of [
+			ok({ ...user, id: 92 }),
+			ok({ ...user, email: null }),
+			ok({ ...user, locale: echoed }),
+			{ statusCode: 403 },
+			new Error(echoed),
+		]) {
+			const { run, calls } = write(change, [reply]);
+			assert.ok((await run())[0].json.error);
+			assert.deepEqual(
+				calls.map((c) => c.req.method),
+				['GET'],
+			);
+		}
+	});
+	it('rejects ignored changes, account swaps and unexpected changes to unrelated fields at either stage', async () => {
+		for (const bad of [
+			user,
+			{ ...updated, id: 9 },
+			{ ...updated, email: 'changed@example.invalid' },
+			{ ...updated, account_name: 'Changed' },
+			{ ...updated, time_zone_iana: 'UTC' },
+			{ ...updated, api_key: echoed, first_name: echoed },
+		]) {
+			for (const replies of [
+				[ok(user), ok(bad)],
+				[ok(user), ok(updated), ok(bad)],
+			]) {
+				const { run, calls } = write(change, replies);
+				const [failed] = await run();
+				assert.match(failed.json.error, /Get Profile/);
+				assert.equal(calls.filter((c) => c.req.method === 'PATCH').length, 1);
+				assert.equal(calls.length, replies.length);
+				assert.equal(JSON.stringify(failed).includes(echoed), false);
+			}
+		}
+	});
+	it('masks evaluated personal values and raw API errors in saved failures', async () => {
+		const secret = 'private-profile-value';
+		for (const replies of [
+			[],
+			[ok(user), new Error(secret)],
+			[ok(user), { statusCode: 422, body: { error: secret } }],
+		]) {
+			const { run, context } = write(
+				{ ...change, profileChanges: { account_name: secret } },
+				replies,
+				{ continueOnFail: false },
+			);
+			if (!replies.length) {
+				const get = context.getNodeParameter;
+				context.getNodeParameter = (name, ...args) => {
+					if (name === 'profileChanges') throw new Error(secret);
+					return get(name, ...args);
+				};
+			}
+			await assert.rejects(run, (e) => {
+				assert.ok(replies.length ? e instanceof NodeApiError : e instanceof NodeOperationError);
+				assert.equal(JSON.stringify({ ...e }).includes(secret), false);
+				assert.equal(e.context.itemIndex, 0);
+				return true;
+			});
+		}
+	});
+	it('keeps credentials paired when verification is rate limited', async () => {
+		const { run, calls } = write(
+			change,
+			[
+				ok(user),
+				ok(updated),
+				{ statusCode: 429, headers: { 'retry-after': '9' } },
+				ok(user),
+				ok(updated),
+				ok(updated),
+			],
+			{
+				inputItems: [{ json: {} }, { json: {} }],
+				credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+			},
+		);
+		const [failed, result] = await run();
+		assert.equal(failed.pairedItem.item, 0);
+		assert.equal(failed.json.retryAfter, '9');
+		assert.match(failed.json.error, /profile may have changed/);
+		assert.equal(result.pairedItem.item, 1);
+		assert.equal(result.json.success, true);
+		assert.deepEqual(
+			calls.map((c) => c.key),
+			['first', 'first', 'first', 'second', 'second', 'second'],
+		);
+	});
+});
