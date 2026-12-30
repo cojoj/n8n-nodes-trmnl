@@ -343,6 +343,8 @@ only the test installation and verify the original state afterwards.
 | MT-116 | Room Booking → Upload Color Logo | Verify the color flag or a 422 on an ineligible account. Check the standard flag separately. |
 | MT-117 | Room Booking → Remove Color Logo | Remove only the test color logo and verify the standard flag stays set. |
 | MT-118 | Room Booking → Remove Logo | Check the warning about both logos. Remove the test logos and verify both flags are false before uninstalling. |
+| MT-119 | Room Booking → Get Calendar | Compare current and upcoming bookings on the public test feed. Check titles with the option off and on. |
+| MT-120 | Room Booking → List Bookings | Compare confirmed and cancelled windows with independent reads. Verify item order, empty results and title privacy. Remove the test feed. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

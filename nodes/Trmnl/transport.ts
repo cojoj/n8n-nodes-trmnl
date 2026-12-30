@@ -118,6 +118,8 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.resource === 'roomBooking' && context.operation === 'listBookings')
+		return 'Check the booking window. The end must be after the start.';
 	if (context.resource === 'roomBooking' && context.operation === 'uploadColorLogo')
 		return 'Check the image and color device eligibility. A color device or an existing color logo is required.';
 	if (context.resource === 'roomBooking' && context.operation === 'uploadLogo')

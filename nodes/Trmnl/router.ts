@@ -4,6 +4,7 @@ import { NodeOperationError } from 'n8n-workflow';
 import { getProfile } from './actions/account';
 import { changeAppInstallation, listApps } from './actions/app';
 import { changeBookingLogo } from './actions/bookingLogo';
+import { readBookingEvents } from './actions/bookingEvents';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { readAuthor } from './actions/author';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
@@ -105,6 +106,8 @@ async function routeJsonOperation(
 			operation === 'listIntegrations')
 	)
 		return readRoomBooking(this, itemIndex, operation);
+	if (resource === 'roomBooking' && (operation === 'getCalendar' || operation === 'listBookings'))
+		return readBookingEvents(this, itemIndex, operation);
 	if (resource === 'roomBooking' && operation === 'updateSettings')
 		return [await updateBookingSettings(this, itemIndex)];
 	if (
