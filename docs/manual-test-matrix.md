@@ -355,6 +355,7 @@ only the test installation and verify the original state afterwards.
 | MT-128 | Room Booking → Update Collection | Change a display field while keeping membership. Replace both calendar IDs with one. Verify each change, restore the original settings and membership and compare again. |
 | MT-129 | Room Booking → Delete Collection | Verify the test group is gone and both calendars remain. Remove both feeds and verify no billable resources before uninstalling. |
 | MT-130 | Room Booking → Get Connect URL | Compare form details for all four account types with independent reads. Do not follow links or grant access. Check that the integration list stays empty. |
+| MT-131 | Plugin Setting → Delete | Back up plugin settings and all playlists. Create a disposable private plugin. Check that a wrong expected name leaves the plugin intact. Delete it with its exact name and ID, then compare the settings and playlists with the backups. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

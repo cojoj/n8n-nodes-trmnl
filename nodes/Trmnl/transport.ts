@@ -356,9 +356,13 @@ function fileGuidance(phase: NonNullable<TrmnlApiRequestContext['filePhase']>) {
 	return 'The import may have been applied. Check Get Files before repeating it. Leave Retry On Fail off.';
 }
 
-function pluginGuidance(phase: NonNullable<TrmnlApiRequestContext['pluginPhase']>) {
-	return phase === 'before'
-		? 'No plugin change was sent.'
+function pluginGuidance({
+	pluginPhase,
+	operation,
+}: Pick<TrmnlApiRequestContext, 'pluginPhase' | 'operation'>) {
+	if (pluginPhase === 'before') return 'No plugin change was sent.';
+	return operation === 'delete'
+		? 'The plugin may have been deleted. Check Plugin Setting List and affected playlists before repeating it. Leave Retry On Fail off.'
 		: 'The plugin change may have been applied. Check Plugin Setting List and Get Details before repeating it. Leave Retry On Fail off.';
 }
 
@@ -424,7 +428,10 @@ function getApiErrorMessage(
 		const status = statusCode === undefined ? '' : ' (HTTP ' + statusCode + ')';
 		let advice = '';
 		if (statusCode === 401 || statusCode === 403)
-			advice = ' Check read and content access for this account and target.';
+			advice =
+				context.operation === 'delete'
+					? ' Check read and delete access for this account and target.'
+					: ' Check read and content access for this account and target.';
 		if (statusCode === 422) advice = ' Check the selected plugin and field values.';
 		if (retryAfter) advice = describeRetryAfter(retryAfter, 'Check the plugin');
 		return (
@@ -434,7 +441,7 @@ function getApiErrorMessage(
 			'.' +
 			advice +
 			' ' +
-			pluginGuidance(context.pluginPhase)
+			pluginGuidance(context)
 		);
 	}
 
@@ -800,7 +807,7 @@ function invalidApiResponse(
 	const { itemIndex, operation, operationLabel, resource } = context;
 	let guidance = '';
 	if (context.filePhase) guidance = ' ' + fileGuidance(context.filePhase);
-	else if (context.pluginPhase) guidance = ' ' + pluginGuidance(context.pluginPhase);
+	else if (context.pluginPhase) guidance = ' ' + pluginGuidance(context);
 	else if (context.themePhase) guidance = ' ' + themeGuidance(context.themePhase);
 	else if (context.devicePhase) guidance = ' ' + deviceGuidance(context);
 	else if (context.playlistCheck) guidance = ' ' + playlistCheckGuidance(context.playlistCheck);

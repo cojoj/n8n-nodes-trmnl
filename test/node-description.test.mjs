@@ -151,6 +151,7 @@ describe('TRMNL node description', () => {
 			[
 				'clearState',
 				'copy',
+				'delete',
 				'downloadArchive',
 				'enableDebugLogs',
 				'getData',

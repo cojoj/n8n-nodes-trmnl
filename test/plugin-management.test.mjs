@@ -38,6 +38,13 @@ const source = { id: 19, name: 'Clock', install_method: 'simple_install' };
 const ok = (data) => ({ statusCode: 200, body: { data } });
 const intervals = ok({ refresh_interval_options: [60, 30, 15] });
 const before = ok([existing]);
+const deletion = {
+	...copy,
+	operation: 'delete',
+	expectedPluginName: existing.name,
+	confirmPluginDeletion: true,
+};
+const deleted = { statusCode: 204, body: '' };
 const after = ok([existing, created]);
 const installed = ok({ plugin_setting: created, install_method: source.install_method });
 const placed = { id: 37, device_id: 45, plugin_setting_id: 17 };
@@ -76,18 +83,24 @@ describe('Plugin management', () => {
 				recipe,
 				place,
 				copy,
+				deletion,
 				update,
 				{ ...fields, pluginFields: '{"line":"A"}' },
 			]) {
-				const { pluginCreationNotice, ...reloaded } = reloadNode({
+				const { pluginCreationNotice, pluginDeletionNotice, ...reloaded } = reloadNode({
 					typeVersion,
-					parameters: { recipeDeviceId: '999', ...params },
+					parameters: {
+						recipeDeviceId: '999',
+						confirmPluginDeletion: true,
+						expectedPluginName: 'stale',
+						...params,
+					},
 				}).parameters;
 				assert.deepEqual(reloaded, params);
 			}
 		}
 		const props = new Trmnl().description.properties;
-		for (const key of ['addRecipeToDevice', 'inheritRecipeOAuth']) {
+		for (const key of ['addRecipeToDevice', 'inheritRecipeOAuth', 'confirmPluginDeletion']) {
 			const p = props.find((p) => p.name === key);
 			assert.equal(p.noDataExpression, true);
 			assert.equal(p.default, false);
@@ -120,6 +133,7 @@ describe('Plugin management', () => {
 				{ device_id: 45 },
 			],
 			[copy, [before, ok(created), after], 'POST', settings + '/12/copies', undefined],
+			[deletion, [after, deleted, ok([created])], 'DELETE', settings + '/12', undefined],
 			[
 				update,
 				[before, ok(changed), ok([changed]), intervals],
@@ -151,6 +165,86 @@ describe('Plugin management', () => {
 				[[method, url, body]],
 			);
 		}
+	});
+	it('requires fixed confirmation, a positive ID and a nonblank expected name before reading credentials', async () => {
+		for (const values of [
+			...[false, undefined, 1, 'true', '={{true}}'].map((confirmPluginDeletion) => ({
+				confirmPluginDeletion,
+			})),
+			...['', null, ' ', 12, {}].map((expectedPluginName) => ({ expectedPluginName })),
+			...[0, 1.2, '12/other', Number.MAX_SAFE_INTEGER + 1].map((pluginSettingId) => ({
+				pluginSettingId,
+			})),
+		]) {
+			const { run, reads, calls } = setup({ ...deletion, ...values });
+			assert.ok((await run())[0].json.error);
+			assert.deepEqual([reads, calls], [[], []]);
+		}
+		const retry = setup(deletion);
+		retry.context.getNode().retryOnFail = true;
+		assert.match((await retry.run())[0].json.error, /Retry On Fail/);
+		assert.deepEqual(retry.calls, []);
+	});
+	it('checks the exact name and unique account ID before deletion', async () => {
+		for (const row of [
+			created,
+			{ ...existing, name: 'original' },
+			{ ...existing, name: 'Original ' },
+			{ ...existing, plugin_id: null },
+		]) {
+			const { run, calls } = setup(deletion, [ok([row])]);
+			assert.ok((await run())[0].json.error);
+			assert.deepEqual(
+				calls.map((c) => c.method),
+				['GET'],
+			);
+		}
+		for (const list of [ok([existing, existing]), ok([]), ok([null]), { statusCode: 403 }]) {
+			const { run, calls } = setup(deletion, [list]);
+			assert.ok((await run())[0].json.error);
+			assert.equal(calls.length, 1);
+		}
+	});
+	it('requires an empty 204 and verifies only the target disappeared without replay', async () => {
+		for (const replies of [
+			[after, ok({})],
+			[after, { ...deleted, body: { error: redacted } }],
+			[after, new Error(redacted)],
+			[after, deleted, after],
+			[after, deleted, ok([])],
+			[after, deleted, ok([created, created])],
+			[after, deleted, { statusCode: 503, body: redacted }],
+			[after, deleted, ok([{ id: '12' }])],
+			[after, { statusCode: 429, body: { error: redacted } }],
+		]) {
+			const { run, calls } = setup(deletion, replies);
+			const [r] = await run();
+			assert.match(r.json.error, /Plugin Setting List/);
+			assert.equal(JSON.stringify(r).includes(redacted), false);
+			assert.equal(calls.filter((c) => c.method === 'DELETE').length, 1);
+			assert.equal(calls.length, replies.length);
+		}
+	});
+	it('pairs failed and verified deletions using one account per item', async () => {
+		const { run, calls } = setup(
+			deletion,
+			[before, { statusCode: 403 }, after, deleted, ok([created])],
+			{
+				inputItems: [{ json: {} }, { json: {} }],
+				credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+			},
+		);
+		const [failed, result] = await run();
+		assert.equal(failed.pairedItem.item, 0);
+		assert.match(failed.json.error, /read and delete/);
+		assert.deepEqual(result, {
+			json: { operation: 'delete', success: true, id: 12 },
+			pairedItem: { item: 1 },
+		});
+		assert.deepEqual(
+			calls.map((c) => c.key),
+			['first', 'first', 'second', 'second', 'second'],
+		);
 	});
 	it('returns verified settings, effective refresh intervals and placement IDs without raw responses', async () => {
 		for (const [parameters, replies, expected] of [

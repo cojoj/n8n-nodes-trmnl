@@ -185,7 +185,10 @@ async function routeJsonOperation(
 	if (
 		((resource === 'pluginCatalog' || resource === 'recipe') && operation === 'install') ||
 		(resource === 'pluginSetting' &&
-			(operation === 'copy' || operation === 'update' || operation === 'updateFields'))
+			(operation === 'copy' ||
+				operation === 'delete' ||
+				operation === 'update' ||
+				operation === 'updateFields'))
 	)
 		return [await managePlugin(this, itemIndex, resource, operation)];
 

@@ -18,7 +18,7 @@ import { accepted, nodeForError, requireNumericId } from '../utils';
 import { catalogSelector } from './discovery';
 
 type Resource = 'pluginCatalog' | 'recipe' | 'pluginSetting';
-type Operation = 'install' | 'copy' | 'update' | 'updateFields';
+type Operation = 'install' | 'copy' | 'delete' | 'update' | 'updateFields';
 const base = '/api/plugin_settings';
 
 function inputs(
@@ -70,6 +70,16 @@ function inputs(
 		return { source, body };
 	}
 	const source = requireNumericId(ctx, itemIndex, 'Plugin Setting ID', param('pluginSettingId'));
+	if (operation === 'delete') {
+		if (node.parameters.confirmPluginDeletion !== true)
+			throw fail(
+				'Enable Confirm Plugin Deletion after checking the plugin and its device placements.',
+			);
+		const name = param('expectedPluginName');
+		if (!nonEmpty(name)) throw fail('Supply the exact name from Plugin Setting List.');
+		const body: IDataObject = { name };
+		return { source, body };
+	}
 	if (operation === 'update') {
 		const body = instanceChanges(param('pluginChanges'));
 		if (!body)
@@ -142,6 +152,32 @@ export async function managePlugin(
 	if (resource === 'pluginSetting' && !original)
 		throw fail('Select a Plugin Setting ID from this account.');
 	const path = base + '/' + source;
+	if (operation === 'delete') {
+		if (!original || original.name !== body.name)
+			throw fail(
+				'The Plugin Setting ID and expected name do not match. Check Plugin Setting List.',
+			);
+		await requestAccountData(
+			ctx,
+			{ method: 'DELETE', url: path, ignoreHttpStatusErrors: true },
+			{
+				...context,
+				pluginPhase: 'write',
+				write: true,
+				operationLabel: 'deleting a plugin setting',
+			},
+			(status, _data, envelope) =>
+				status === 204 && (envelope == null || envelope === '') ? true : undefined,
+			credential,
+		);
+		const remaining = await list('after');
+		if (
+			remaining.has(original.id) ||
+			[...before.keys()].some((id) => id !== original.id && !remaining.has(id))
+		)
+			throw mismatch();
+		return { operation, success: true, id: original.id };
+	}
 	if (operation === 'updateFields') {
 		const result = await call(
 			{ method: 'PATCH', url: path + '/settings', body },
