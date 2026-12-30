@@ -48,15 +48,34 @@ export async function readFleet(
 	);
 }
 
+function fleetWrite(ctx: IExecuteFunctions, itemIndex: number) {
+	const node = ctx.getNode();
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(node), message, { itemIndex });
+	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing a fleet.');
+	return { node, fail };
+}
+
+function fleetDeviceId(ctx: IExecuteFunctions, itemIndex: number) {
+	let value: unknown;
+	try {
+		value = ctx.getNodeParameter('fleetDeviceId', itemIndex, '');
+	} catch {
+		throw new NodeOperationError(
+			nodeForError(ctx.getNode()),
+			'Could not evaluate the fleet Device ID.',
+			{ itemIndex },
+		);
+	}
+	return requireNumericId(ctx, itemIndex, 'Device ID', value);
+}
+
 export async function updateFleet(
 	ctx: IExecuteFunctions,
 	itemIndex: number,
 	operation: 'updateFleetSettings' | 'updateFleetAlerts',
 ): Promise<IDataObject> {
-	const node = ctx.getNode();
-	const fail = (message: string) =>
-		new NodeOperationError(nodeForError(node), message, { itemIndex });
-	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing a fleet.');
+	const { node, fail } = fleetWrite(ctx, itemIndex);
 	const id = appTarget(ctx, itemIndex, 'appInstallationId');
 	const settings = operation === 'updateFleetSettings';
 	const read = (name: string, fallback: IDataObject | string) => {
@@ -110,21 +129,12 @@ export async function changeFleetMembership(
 	itemIndex: number,
 	operation: 'addFleetDevice' | 'removeFleetDevice',
 ): Promise<IDataObject> {
-	const node = ctx.getNode();
-	const fail = (message: string) =>
-		new NodeOperationError(nodeForError(node), message, { itemIndex });
-	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing a fleet.');
+	const { node, fail } = fleetWrite(ctx, itemIndex);
 	const add = operation === 'addFleetDevice';
 	if (!add && node.parameters.confirmFleetRemoval !== true)
 		throw fail('Enable Confirm Removal before removing a device from a fleet.');
 	const id = appTarget(ctx, itemIndex, 'appInstallationId');
-	let value: unknown;
-	try {
-		value = ctx.getNodeParameter('fleetDeviceId', itemIndex, '');
-	} catch {
-		throw fail('Could not evaluate the fleet Device ID.');
-	}
-	const deviceId = requireNumericId(ctx, itemIndex, 'Device ID', value);
+	const deviceId = fleetDeviceId(ctx, itemIndex);
 	const url = base + id + '/devices';
 	const context = { resource: 'app', operation, itemIndex, target: 'fleet device', write: true };
 	if (add)
@@ -146,5 +156,42 @@ export async function changeFleetMembership(
 			status === 204 && (body == null || body === '')
 				? { success: true, operation, id, device_id: deviceId }
 				: undefined,
+	);
+}
+
+export async function changeFleetMaster(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	operation: 'setFleetMaster' | 'removeFleetMaster',
+): Promise<IDataObject> {
+	const { node, fail } = fleetWrite(ctx, itemIndex);
+	const set = operation === 'setFleetMaster';
+	if (set && node.parameters.confirmSetFleetMaster !== true)
+		throw fail('Enable Confirm Master Change before selecting a fleet master.');
+	if (!set && node.parameters.confirmRemoveFleetMaster !== true)
+		throw fail('Enable Confirm Master Removal before removing the current master.');
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	const url = base + id + '/master';
+	const context = { resource: 'app', operation, itemIndex, target: 'fleet master', write: true };
+	if (!set)
+		return requestAccountData(
+			ctx,
+			{ method: 'DELETE', url, ignoreHttpStatusErrors: true },
+			{ ...context, operationLabel: 'removing the fleet master' },
+			(status, _data, body) =>
+				status === 204 && (body == null || body === '')
+					? { success: true, operation, id }
+					: undefined,
+		);
+	const deviceId = fleetDeviceId(ctx, itemIndex);
+	return requestAccountData(
+		ctx,
+		{ method: 'PUT', url, body: { device_id: deviceId }, ignoreHttpStatusErrors: true },
+		{ ...context, operationLabel: 'setting the fleet master' },
+		(status, data, body) => {
+			if (status !== 200 || !accepted(body)) return;
+			const result = fleet(data, id, false);
+			return result?.master?.device_id === deviceId ? result : undefined;
+		},
 	);
 }

@@ -219,6 +219,11 @@ Validate device IDs separately from installation UUIDs. Check that the
 added member is the requested device with role `mirror`. Removal requires
 a fixed confirmation and an empty 204. Neither operation requests a push.
 
+Use separate fixed switches to set and remove a master. Check the
+returned installation and master IDs before returning a filtered
+summary. Remove the master by installation UUID alone. Never resolve a
+hidden device ID on that path.
+
 Fleet settings replace the inheritance list. Only a fixed Playlist Only
 selection may send an empty list. Alert changes preserve omitted fields
 and distinguish an unchanged recipient from an explicit null for the

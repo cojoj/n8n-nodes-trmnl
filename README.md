@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile |
-| TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Remove Fleet Device, Uninstall, Update Fleet Alerts, Update Fleet Settings |
+| TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Remove Fleet Device, Remove Fleet Master, Set Fleet Master, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
@@ -172,6 +172,20 @@ Fail** off. Check **List Fleet Devices** after an interrupted request.
 - **Remove Fleet Device** requires **Confirm Removal**. The device keeps
   the last pushed playlist. Removing it does not restore an earlier
   playlist. The result includes the installation `id` and `device_id`.
+
+### Change the fleet master
+
+Use **Set Fleet Master** with an installation UUID and the numeric
+device ID. Enable **Confirm Master Change** only after checking **Get
+Fleet**. The selected mirror becomes the source for future pushes and
+the previous master leaves the fleet. The result is a fleet summary
+without the alert email.
+
+**Remove Fleet Master** requires its own **Confirm Master Removal**
+switch. The installation UUID identifies the fleet. This removes its
+current master and keeps the mirrors. The fleet cannot push again
+until a new master is set. Leave **Retry On Fail** off for both operations.
+Check **Get Fleet** after an interrupted request.
 
 ### Change fleet settings
 
