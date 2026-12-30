@@ -3,7 +3,13 @@ import type { IDataObject } from 'n8n-workflow';
 import { accepted, isObject } from '../utils';
 
 export type DeviceOperation =
-	'setRefreshInterval' | 'updateNotifications' | 'rename' | 'setOrientation' | 'identify';
+	| 'setRefreshInterval'
+	| 'updateNotifications'
+	| 'rename'
+	| 'setOrientation'
+	| 'identify'
+	| 'setAutoAdvance'
+	| 'setSleepScreen';
 
 export function notificationSettings(value: unknown): IDataObject | undefined {
 	if (!isObject(value) || !Object.keys(value).length) return;
@@ -24,6 +30,15 @@ export function deviceInteger(raw: unknown) {
 
 function integer(value: unknown): value is number {
 	return typeof value === 'number' && Number.isSafeInteger(value);
+}
+
+export function validSleepSchedule(device: IDataObject) {
+	const minute = (value: unknown) => integer(value) && value >= 0 && value < 1440;
+	return (
+		typeof device.sleep_mode_enabled === 'boolean' &&
+		minute(device.sleep_start_time) &&
+		minute(device.sleep_end_time)
+	);
 }
 
 // A valid capability can rule out a request (false). Missing or malformed

@@ -10,6 +10,8 @@ const refresh = { ...target, operation: 'setRefreshInterval', refreshInterval: 3
 const alerts = { ...target, operation: 'updateNotifications', notifications: { offline: false } };
 const rename = { ...target, operation: 'rename', deviceName: '  Kitchen  ' };
 const rotate = { ...target, operation: 'setOrientation', orientation: 0 };
+const advance = { ...target, operation: 'setAutoAdvance', autoAdvance: false };
+const sleepScreen = { ...target, operation: 'setSleepScreen', sleepScreenEnabled: false };
 const identify = { ...target, operation: 'identify', confirmIdentify: true };
 const secret = 'synthetic-private-value';
 const management = {
@@ -17,6 +19,8 @@ const management = {
 		'name',
 		'refresh_interval',
 		'orientation',
+		'auto_advance',
+		'sleep_screen_enabled',
 		'low_battery_notification_enabled',
 		'offline_notification_enabled',
 	],
@@ -29,6 +33,11 @@ const device = {
 	management,
 	name: secret,
 	orientation: 1,
+	auto_advance: true,
+	sleep_screen_enabled: true,
+	sleep_mode_enabled: false,
+	sleep_start_time: 1320,
+	sleep_end_time: 480,
 	refresh_interval: 900,
 	low_battery_notification_enabled: false,
 	offline_notification_enabled: true,
@@ -68,6 +77,8 @@ describe('Device management', () => {
 				alerts,
 				rename,
 				rotate,
+				advance,
+				sleepScreen,
 				identify,
 				{ ...alerts, notifications: { lowBattery: true } },
 				{ ...alerts, notifications: { offline: '={{ $json.enabled }}' } },
@@ -96,6 +107,10 @@ describe('Device management', () => {
 			],
 			[rename, { name: 'Kitchen' }],
 			[rotate, { orientation: 0 }],
+			[advance, { auto_advance: false }],
+			[{ ...advance, autoAdvance: true }, { auto_advance: true }],
+			[sleepScreen, { sleep_screen_enabled: false }],
+			[{ ...sleepScreen, sleepScreenEnabled: true }, { sleep_screen_enabled: true }],
 			[{ ...rotate, orientation: '1' }, { orientation: 1 }],
 		]) {
 			const { run, calls, methods, context } = setup(
@@ -170,6 +185,10 @@ describe('Device management', () => {
 			].map((notifications) => ({ ...alerts, notifications })),
 			...[null, 1, '  '].map((deviceName) => ({ ...rename, deviceName })),
 			...[2, '', null, false, 0.5].map((orientation) => ({ ...rotate, orientation })),
+			...[undefined, null, 'false', 'true', 0, 1, {}, []].flatMap((value) => [
+				{ ...advance, autoAdvance: value },
+				{ ...sleepScreen, sleepScreenEnabled: value },
+			]),
 			...[undefined, false, 'true', '={{true}}'].map((confirmIdentify) => ({
 				...identify,
 				confirmIdentify,
@@ -188,8 +207,51 @@ describe('Device management', () => {
 		assert.match((await run())[0].json.error, /Could not evaluate the deviceName/);
 		assert.equal(calls.length, 0);
 	});
-	it('disables automatic retries for all five operations', async () => {
-		for (const p of [refresh, alerts, rename, rotate, identify]) {
+	it('requires the current screen state before a write and checks the requested value twice', async () => {
+		for (const [parameters, key] of [
+			[advance, 'auto_advance'],
+			[sleepScreen, 'sleep_screen_enabled'],
+		]) {
+			const changed = updated({ [key]: false });
+			for (const [replies, count] of [
+				[[updated({ [key]: null })], 1],
+				[[before, before], 2],
+				[[before, changed, before], 3],
+			]) {
+				const t = setup(parameters, replies, { continueOnFail: false });
+				await assert.rejects(t.run, NodeApiError);
+				assert.equal(t.calls.length, count);
+			}
+		}
+	});
+	it('refuses incomplete sleep schedules and detects unrelated schedule changes', async () => {
+		for (const invalid of [-1, 1440, 0.1, '480']) {
+			const t = setup(sleepScreen, [updated({ sleep_start_time: invalid })], {
+				continueOnFail: false,
+			});
+			await assert.rejects(t.run, /No device write/);
+			assert.deepEqual(t.methods(), ['GET']);
+		}
+		for (const key of ['sleep_mode_enabled', 'sleep_start_time', 'sleep_end_time']) {
+			const t = setup(sleepScreen, [updated({ [key]: undefined })], { continueOnFail: false });
+			await assert.rejects(t.run, /No device write/);
+			assert.deepEqual(t.methods(), ['GET']);
+			const saved = { sleep_screen_enabled: false };
+			const after = setup(
+				sleepScreen,
+				[
+					before,
+					updated(saved),
+					updated({ ...saved, [key]: key === 'sleep_mode_enabled' ? true : 0 }),
+				],
+				{ continueOnFail: false },
+			);
+			await assert.rejects(after.run, /did not confirm/);
+			assert.deepEqual(after.methods(), ['GET', 'PATCH', 'GET']);
+		}
+	});
+	it('disables automatic retries for device management', async () => {
+		for (const p of [refresh, alerts, rename, rotate, advance, sleepScreen, identify]) {
 			const { run, calls, context } = setup(p);
 			context.getNode().retryOnFail = true;
 			assert.match((await run())[0].json.error, /Retry On Fail/);
@@ -199,6 +261,8 @@ describe('Device management', () => {
 	it('distinguishes unsupported settings from malformed device capabilities', async () => {
 		for (const [p, changes] of [
 			[rename, { writable_fields: [] }],
+			[advance, { writable_fields: ['sleep_screen_enabled'] }],
+			[sleepScreen, { writable_fields: ['sleep_mode_enabled', 'auto_advance'] }],
 			[alerts, { writable_fields: ['low_battery_notification_enabled'] }],
 			[refresh, { refresh_interval: { minimum: 600, maximum: 900 } }],
 			[rotate, { writable_fields: ['name'], orientations: null }],

@@ -174,7 +174,7 @@ The outstanding table gives a prerequisite for each missing operation.
 | `deleteDeviceSavedPlaylistSwitch` | `DELETE /api/devices/{device_id}/saved_playlist_switches/{id}` | `savedPlaylist.deleteSwitch` |
 | `saveDevicePlaylist` | `POST /api/devices/{device_id}/saved_playlists` | `savedPlaylist.saveFromDevice` |
 | `getDevice` | `GET /api/devices/{id}` | `device.get` |
-| `updateDevice` | `PATCH /api/devices/{id}` | `device.rename`, `device.setOrientation`, `device.setRefreshInterval`, `device.updateNotifications`, `device.updateSleepMode` |
+| `updateDevice` | `PATCH /api/devices/{id}` | `device.rename`, `device.setAutoAdvance`, `device.setOrientation`, `device.setRefreshInterval`, `device.setSleepScreen`, `device.updateNotifications`, `device.updateSleepMode` |
 | `getDeviceLogs` | `GET /api/devices/{device_id}/logs` | `device.getLogs` |
 | `renderMarkup` | `POST /api/markup` | `markup.render` |
 | `createDeviceMashup` | `POST /api/devices/{device_id}/mashups` | `mashup.create` |

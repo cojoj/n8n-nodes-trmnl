@@ -7,6 +7,7 @@ import {
 	matchesSettings,
 	notificationSettings,
 	supportsDeviceRequest,
+	validSleepSchedule,
 } from '../helpers/deviceManagement';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, requireNumericId } from '../utils';
@@ -25,6 +26,14 @@ function readRequest(ctx: IExecuteFunctions, itemIndex: number, operation: Devic
 	const deviceId = requireNumericId(ctx, itemIndex, 'Device ID', param('deviceId'));
 	function settings(): IDataObject | undefined {
 		switch (operation) {
+			case 'setAutoAdvance':
+			case 'setSleepScreen': {
+				const advance = operation === 'setAutoAdvance';
+				const value = param(advance ? 'autoAdvance' : 'sleepScreenEnabled');
+				if (typeof value !== 'boolean')
+					throw fail('Use a boolean for the selected screen setting.');
+				return advance ? { auto_advance: value } : { sleep_screen_enabled: value };
+			}
 			case 'setRefreshInterval': {
 				const interval = deviceInteger(param('refreshInterval'));
 				if (interval === undefined || interval < 300 || interval > 86400)
@@ -111,6 +120,19 @@ export async function manageDevice(
 		return { deviceId, operation, queued: true };
 	}
 	const expected = { ...patch };
+	if (operation === 'setAutoAdvance' || operation === 'setSleepScreen') {
+		const advance = operation === 'setAutoAdvance';
+		const key = advance ? 'auto_advance' : 'sleep_screen_enabled';
+		const { sleep_mode_enabled, sleep_start_time, sleep_end_time } = before;
+		if (typeof before[key] !== 'boolean' || (!advance && !validSleepSchedule(before)))
+			throw buildTrmnlApiError(
+				this,
+				itemIndex,
+				'TRMNL returned incomplete screen settings. No device write was sent for this item.',
+				{ ...context, operationLabel: 'checking device screen settings' },
+			);
+		if (!advance) Object.assign(expected, { sleep_mode_enabled, sleep_start_time, sleep_end_time });
+	}
 	if (operation === 'updateNotifications') {
 		for (const key of ['offline_notification_enabled', 'low_battery_notification_enabled']) {
 			if (key in patch) continue;

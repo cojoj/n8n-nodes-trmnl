@@ -49,7 +49,7 @@ for the REST routes, saved action names and remaining gaps.
 | TRMNL | Markup | Render |
 | TRMNL | Mashup | Create, Get, Get Timeline, Reset Health, Update |
 | TRMNL | Platform | Get Framework, Get Server IPs |
-| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
+| TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Set Auto Advance, Set Sleep Screen, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Duplicate, Reorder, Remove From Device, Set Appearance, Reset Appearance |
 | TRMNL | User Theme | List, Get, Create, Import, Update, Delete |
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
@@ -651,19 +651,21 @@ Use **Device → List** to find the device ID. Give the Account API key
 `read` and `devices` access to that device. Leave **Retry On Fail** off.
 Each operation below checks the device capabilities before sending a request.
 
-| Operation            | Input and effect                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Set Refresh Interval | Set the seconds between check-ins. Use an integer from 300 to 86400 within the device limits. Shorter intervals use more battery power. |
-| Update Notifications | Add **Low Battery**, **Offline** or both. Set each selected alert on or off. Omitted alerts keep their settings.                        |
-| Rename               | Supply a nonempty **Device Name**. The device ID stays the same.                                                                        |
-| Set Orientation      | Select `0` or `1`. Check the codes in `management.orientations` from **Device → Get**. Some models have a fixed orientation.            |
-| Identify             | Enable **Confirm Identification** to request a screen with the friendly ID. Send one input item per device.                             |
+| Operation            | Input and effect                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Set Refresh Interval | Set the seconds between check-ins. Use an integer from 300 to 86400 within the device limits. Shorter intervals use more battery power.  |
+| Set Auto Advance     | Turn off to repeat the current screen until a button press or restart. This beta setting requires `auto_advance` in the writable fields. |
+| Set Sleep Screen     | Show or hide the sleep screen during sleep mode. This leaves the daily sleep schedule unchanged.                                         |
+| Update Notifications | Add **Low Battery**, **Offline** or both. Set each selected alert on or off. Omitted alerts keep their settings.                         |
+| Rename               | Supply a nonempty **Device Name**. The device ID stays the same.                                                                         |
+| Set Orientation      | Select `0` or `1`. Check the codes in `management.orientations` from **Device → Get**. Some models have a fixed orientation.             |
+| Identify             | Enable **Confirm Identification** to request a screen with the friendly ID. Send one input item per device.                              |
 
 For example, use a Schedule Trigger to set the refresh interval to 900
 seconds in the morning and 3600 seconds at night. This setting does not
 wake the device or force an immediate refresh.
 
-For the four settings operations, the node sends only the selected fields.
+For these settings operations, the node sends only the selected fields.
 It checks the response and reads the device again. A successful result
 includes `deviceId`, `operation`, `success` and the confirmed `settings`
 with API field names. If verification fails, use **Device → Get** before
