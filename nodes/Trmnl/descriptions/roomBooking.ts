@@ -11,6 +11,18 @@ export const roomBookingProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['roomBooking'] } },
 		options: [
 			{
+				name: 'Create Calendar',
+				value: 'createCalendar',
+				description: 'Add a read-only iCal feed to Room Booking',
+				action: 'Create a room booking calendar',
+			},
+			{
+				name: 'Delete Calendar',
+				value: 'deleteCalendar',
+				description: 'Remove an iCal calendar from Room Booking and every assigned device',
+				action: 'Delete a room booking calendar',
+			},
+			{
 				name: 'Get Billing',
 				value: 'getBilling',
 				description: 'Read the subscription status, prices and billable calendar count',
@@ -71,6 +83,12 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'List room booking integrations',
 			},
 			{
+				name: 'Refetch Calendar',
+				value: 'refetchCalendar',
+				description: 'Read the source calendar now and update its synced copy',
+				action: 'Refetch a room booking calendar',
+			},
+			{
 				name: 'Remove Color Logo',
 				value: 'removeColorLogo',
 				description: 'Remove the logo override for color screens',
@@ -121,7 +139,13 @@ export const roomBookingProperties: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['roomBooking'],
-				operation: ['getCalendar', 'listBookings', 'listCalendarScreens'],
+				operation: [
+					'getCalendar',
+					'listBookings',
+					'listCalendarScreens',
+					'deleteCalendar',
+					'refetchCalendar',
+				],
 			},
 		},
 		description: 'Typed ID from List Calendars, for example ical:12',
@@ -194,6 +218,53 @@ export const roomBookingProperties: INodeProperties[] = [
 			show: { resource: ['roomBooking'], operation: ['getCalendar', 'listBookings'] },
 		},
 		description: 'Whether to include potentially private event titles in execution data',
+	},
+	{
+		displayName: 'Calendar Name',
+		name: 'bookingCalendarName',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['createCalendar'] } },
+	},
+	{
+		displayName: 'Feed URL',
+		name: 'bookingFeedUrl',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['createCalendar'] } },
+		description:
+			'Trusted iCal feed that TRMNL will read. Protect private URLs in workflows and execution data.',
+	},
+	{
+		displayName: 'Confirm Calendar Creation',
+		name: 'confirmCreateCalendar',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['createCalendar'] } },
+		description:
+			'Whether to add a feed for each input item. Calendars shown on screens can incur charges.',
+	},
+	{
+		displayName: 'Confirm Calendar Deletion',
+		name: 'confirmDeleteCalendar',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['deleteCalendar'] } },
+		description: 'Whether to delete this iCal calendar from TRMNL and remove it from all devices',
+	},
+	{
+		displayName: 'Confirm Calendar Refetch',
+		name: 'confirmRefetchCalendar',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['refetchCalendar'] } },
+		description:
+			'Whether to fetch the source and update the calendar shown on screens. TRMNL limits refetches per hour.',
 	},
 	...bookingSettingsProperties,
 ];

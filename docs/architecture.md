@@ -257,6 +257,9 @@ Use the n8n binary helpers for logo uploads. Check size before loading the
 file and compare it with the buffer length. Check the image signature
 without rendering the image. Send only the base64 bytes. Validate the
 selected attachment flag on upload and require an empty 204 on removal.
+Calendar writes require operation-specific confirmation. Pass a feed URL
+only in the create body. Check the returned calendar name on creation,
+match the typed ID on refetch and limit deletion to iCal targets.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.

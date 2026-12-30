@@ -118,6 +118,12 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.resource === 'roomBooking' && context.operation === 'createCalendar')
+		return 'TRMNL rejected the iCal calendar. Check the name and feed URL.';
+	if (context.resource === 'roomBooking' && context.operation === 'deleteCalendar')
+		return 'Only iCal calendars can be deleted here. Check List Calendars.';
+	if (context.resource === 'roomBooking' && context.operation === 'refetchCalendar')
+		return 'TRMNL could not read the calendar source. Check Get Calendar before another refetch.';
 	if (context.resource === 'roomBooking' && context.operation === 'listBookings')
 		return 'Check the booking window. The end must be after the start.';
 	if (context.resource === 'roomBooking' && context.operation === 'uploadColorLogo')
@@ -205,6 +211,11 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (
+		context.resource === 'roomBooking' &&
+		['createCalendar', 'deleteCalendar', 'refetchCalendar'].includes(context.operation)
+	)
+		return 'TRMNL may have applied the change. Check List Calendars before sending another request.';
 	if (context.resource === 'roomBooking')
 		return 'TRMNL may have applied the change. Check Get Settings before retrying.';
 	if (context.resource === 'app') {
@@ -532,7 +543,10 @@ function getApiErrorMessage(
 		if (context.resource === 'account' && context.operation === 'getProfile')
 			return 'TRMNL denied access to the profile (HTTP 403). Check profile access for this Account API key.';
 		if ((context.resource === 'app' || context.resource === 'roomBooking') && context.write) {
-			const scope = context.operation === 'uninstall' ? 'delete' : 'apps';
+			const scope =
+				context.operation === 'uninstall' || context.operation === 'deleteCalendar'
+					? 'delete'
+					: 'apps';
 			return `TRMNL denied the app change (HTTP 403). Check ${scope} access for this Account API key.`;
 		}
 		const capability = !context.write
