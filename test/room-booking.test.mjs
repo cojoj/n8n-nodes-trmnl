@@ -65,7 +65,7 @@ function setup(operation, httpResponse, options = {}) {
 }
 
 describe('Room Booking', () => {
-	it('exposes three account-only reads and retains only active parameters', () => {
+	it('exposes account-only detail reads and retains only active parameters', () => {
 		const description = new Trmnl().description;
 		assert.match(description.subtitle, /roomBooking: "Room Booking"/);
 		for (const typeVersion of [1, 1.1, 1.2, 1.3])
@@ -220,6 +220,187 @@ describe('Room Booking', () => {
 			assert.equal(rows[0].json.resource, 'roomBooking');
 			assert.deepEqual(rows[1].json, data);
 			assert.equal(JSON.stringify(rows).includes('private'), false);
+		}
+	});
+});
+
+const screen = {
+	name: 'Boardroom',
+	bound_device_ids: [4],
+	show_booking_qr: true,
+	show_company_logo: false,
+};
+const calendar = {
+	...screen,
+	id: 'ical:3',
+	kind: 'ical',
+	timezone: 'Europe/Warsaw',
+	feed_backed: true,
+	capacity: null,
+	booking_mode: null,
+	resource_kind: null,
+	last_synced_at: null,
+	last_sync_error: null,
+};
+const collection = {
+	...screen,
+	id: 4,
+	collection_type: 'rooms',
+	display_layout: 'list',
+	resource_ids: ['ical:3', 'microsoft:2'],
+};
+const integration = {
+	id: 1,
+	provider: 'google',
+	integration_type: 'google_user',
+	workspace: false,
+	calendar_count: 2,
+	selected_calendar_count: 1,
+	last_synced_at: null,
+	last_attempted_at: '2026-03-10T09:30:00Z',
+};
+const lists = [
+	['listCalendars', calendar, 'calendars'],
+	['listCollections', collection, 'collections'],
+	['listIntegrations', integration, 'integrations'],
+];
+const { last_sync_error: _error, ...safeCalendar } = calendar;
+
+describe('Room Booking lists', () => {
+	it('exposes authenticated lists and accepts empty installations', async () => {
+		for (const [op, , path] of lists) {
+			const n = reloadNode({
+				typeVersion: 1.3,
+				parameters: { ...params(op), confirmUninstallApp: true },
+			});
+			assert.deepEqual(n.parameters, params(op));
+			const t = setup(op, ok([]));
+			assert.deepEqual(await t.run(), []);
+			assert.equal(t.requests.length, 1);
+			const [{ authentication, options }] = t.requests;
+			assert.equal(authentication, 'trmnlAccountApi');
+			assert.equal(options.url, 'https://trmnl.com/api/apps/room_booking/' + id + '/' + path);
+			assert.equal(options.method, 'GET');
+			assert.equal(options.disableFollowRedirect, true);
+			assert.equal(options.ignoreHttpStatusErrors, true);
+		}
+	});
+	it('keeps only safe fields and reports sync failures without echoing raw messages', async () => {
+		const privateFields = Object.fromEntries(
+			[
+				'label',
+				'admin_email',
+				'booking_organizer_email',
+				'parking_resource_group_id',
+				'ics_url',
+				'public_booking_token',
+				'public_booking_url',
+				'url_display_url',
+				'extra',
+			].map((k) => [k, 'private']),
+		);
+		for (const [op, row] of lists) {
+			const [result] = await setup(
+				op,
+				ok([{ ...row, ...privateFields, last_sync_error: 'private' }]),
+			).run();
+			assert.deepEqual(result, {
+				json: row === calendar ? { ...safeCalendar, has_sync_error: true } : row,
+				pairedItem: { item: 0 },
+			});
+		}
+	});
+	it('keeps typed integration IDs distinct and preserves provider order', async () => {
+		const rows = ['google', 'microsoft'].flatMap((provider) =>
+			[false, true].map((workspace) => ({
+				...integration,
+				provider,
+				workspace,
+				integration_type: provider + (workspace ? '_workspace' : '_user'),
+			})),
+		);
+		assert.deepEqual(
+			(await setup('listIntegrations', ok(rows)).run()).map((r) => r.json),
+			rows,
+		);
+	});
+	it('retains calendar order and pairs every output after a failed input', async () => {
+		const t = setup('listCalendars', undefined, {
+			inputItems: [{ json: {} }, { json: {} }],
+			continueOnFail: true,
+		});
+		const second = {
+			...calendar,
+			id: 'google:3',
+			kind: 'google',
+			booking_mode: 'on_demand',
+			feed_backed: false,
+			capacity: 4,
+			resource_kind: 'room',
+		};
+		let calls = 0;
+		t.context.helpers.httpRequestWithAuthentication = async () =>
+			++calls === 1
+				? { statusCode: 429, headers: { 'retry-after': '7' }, body: { error: 'private' } }
+				: ok([calendar, second]);
+		const rows = await t.run();
+		assert.equal(rows[0].json.retryAfter, '7');
+		assert.deepEqual(
+			rows.map((r) => r.pairedItem.item),
+			[0, 1, 1],
+		);
+		assert.deepEqual(rows[1].json, { ...safeCalendar, has_sync_error: false });
+		assert.equal(rows[2].json.id, 'google:3');
+		assert.equal(JSON.stringify(rows).includes('private'), false);
+	});
+	it('rejects invalid rows, wrong identifiers and duplicates without partial data', async () => {
+		for (const [op, row, patches] of [
+			[
+				'listCalendars',
+				calendar,
+				[
+					{ kind: 'google' },
+					{ id: 'ical:0' },
+					{ timezone: 0 },
+					{ feed_backed: 1 },
+					{ resource_kind: 1 },
+					{ capacity: -1 },
+					{ last_sync_error: {} },
+					{ booking_mode: 'invalid' },
+					{ last_synced_at: 'bad' },
+					{ bound_device_ids: [-1] },
+				],
+			],
+			[
+				'listCollections',
+				collection,
+				[
+					{ resource_ids: ['ical:3', '../'] },
+					{ collection_type: 'invalid' },
+					{ display_layout: 'bad' },
+					{ name: '' },
+					{ show_booking_qr: 0 },
+					{ show_company_logo: 1 },
+				],
+			],
+			[
+				'listIntegrations',
+				integration,
+				[
+					{ provider: 'microsoft' },
+					{ integration_type: 'bad' },
+					{ workspace: 0 },
+					{ calendar_count: -1 },
+					{ selected_calendar_count: '1' },
+					{ last_attempted_at: 'bad' },
+					{ last_synced_at: 'bad' },
+				],
+			],
+		]) {
+			for (const patch of [...patches, { id: 0 }, { success: false }, { error: 'private' }])
+				await assert.rejects(setup(op, ok([{ ...row, ...patch }])).run, NodeApiError);
+			for (const data of [null, {}, [row, row], [row, null], [row, { error: 'private' }]])
+				await assert.rejects(setup(op, ok(data)).run, NodeApiError);
 		}
 	});
 });

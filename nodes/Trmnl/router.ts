@@ -96,9 +96,14 @@ async function routeJsonOperation(
 		return readAuthor(this, itemIndex, operation);
 	if (
 		resource === 'roomBooking' &&
-		(operation === 'getSummary' || operation === 'getBilling' || operation === 'getSettings')
+		(operation === 'getSummary' ||
+			operation === 'getBilling' ||
+			operation === 'getSettings' ||
+			operation === 'listCalendars' ||
+			operation === 'listCollections' ||
+			operation === 'listIntegrations')
 	)
-		return [await readRoomBooking(this, itemIndex, operation)];
+		return readRoomBooking(this, itemIndex, operation);
 	if (resource === 'account' && operation === 'getProfile')
 		return [await getProfile(this, itemIndex)];
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
