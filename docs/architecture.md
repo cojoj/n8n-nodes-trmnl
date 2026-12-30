@@ -208,7 +208,8 @@ claims about creation. Uninstall requires an explicit fixed confirmation
 and an installation UUID. Accept only an empty 204. Disable automatic
 retries for both changes and check List Installations after uncertainty.
 
-Fleet reads share the same installation UUID validation. Check the ID
+Keep catalog and installation actions in `actions/app.ts`. Fleet actions
+live in `actions/fleet.ts` and use the same installation UUID validation. Check the ID
 on the summary and project the master, alerts and member list onto
 documented fields. Include the alert email only on explicit opt-in.
 Preserve TRMNL order and reject duplicate device IDs before returning
