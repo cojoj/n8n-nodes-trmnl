@@ -2,11 +2,15 @@ import type { IDataObject } from 'n8n-workflow';
 import { count, isObject } from '../utils';
 import { isTimestamp } from './diagnostics';
 import { nonEmpty } from './discovery';
+import { parseUniqueJsonObject } from './payload';
 
 export const layouts = ['1x1', '1Tx1B', '1Lx1R', '1Tx2B', '2Tx1B', '1Lx2R', '2Lx1R', '2x2', '3x3'];
 export const scales = ['small', 'regular', 'large', 'xlarge'];
 
-export function mashupDetails(data: IDataObject, id: number): IDataObject | undefined {
+export function mashupDetails(
+	data: IDataObject,
+	id: number,
+): (IDataObject & { positions: string[] }) | undefined {
 	const {
 		positions,
 		layout,
@@ -88,7 +92,7 @@ export function mashupDetails(data: IDataObject, id: number): IDataObject | unde
 		id,
 		layout,
 		version,
-		positions,
+		positions: [...keys],
 		contents,
 		text_scales,
 		grid_config: grid_config === null ? null : cells,
@@ -99,4 +103,68 @@ export function mashupDetails(data: IDataObject, id: number): IDataObject | unde
 		created_at,
 		updated_at,
 	};
+}
+
+export function mashupChanges(raw: unknown): IDataObject | undefined {
+	const result = parseUniqueJsonObject(
+		raw,
+		'Mashup Changes',
+		'Use whole decimal plugin setting IDs.',
+	);
+	if (!result.ok || !Object.keys(result.value).length) return;
+	const out: IDataObject = {};
+	for (const [key, value] of Object.entries(result.value)) {
+		if (key === 'health_notification_enabled' || key === 'stopped_notification_enabled') {
+			if (typeof value !== 'boolean') return;
+			out[key] = value;
+			continue;
+		}
+		if (
+			(key !== 'contents' && key !== 'text_scales') ||
+			!isObject(value) ||
+			!Object.keys(value).length
+		)
+			return;
+		const assignments: IDataObject = {};
+		for (const [position, item] of Object.entries(value)) {
+			if (!/^[a-i]$/.test(position)) return;
+			if (key === 'contents') {
+				if (!count(item) || item === 0) return;
+			} else if (item !== null && (typeof item !== 'string' || !scales.includes(item))) return;
+			assignments[position] = item;
+		}
+		out[key] = assignments;
+	}
+	return out;
+}
+
+export function verifiesMashup(before: IDataObject, changes: IDataObject, saved: IDataObject) {
+	if (
+		before.layout !== saved.layout ||
+		JSON.stringify(before.positions) !== JSON.stringify(saved.positions) ||
+		JSON.stringify(before.grid_config) !== JSON.stringify(saved.grid_config)
+	)
+		return false;
+	for (const key of ['health_notification_enabled', 'stopped_notification_enabled']) {
+		if (saved[key] !== (changes[key] ?? before[key])) return false;
+	}
+	for (const key of ['contents', 'text_scales']) {
+		const current = before[key];
+		const actual = saved[key];
+		if (!isObject(current) || !isObject(actual)) return false;
+		const expected = { ...current };
+		const patch = changes[key];
+		if (isObject(patch)) {
+			for (const [pos, target] of Object.entries(patch)) {
+				if (target === null) delete expected[pos];
+				else expected[pos] = target;
+			}
+		}
+		if (
+			Object.keys(expected).length !== Object.keys(actual).length ||
+			Object.keys(expected).some((pos) => actual[pos] !== expected[pos])
+		)
+			return false;
+	}
+	return true;
 }

@@ -170,6 +170,13 @@ version for later updates. Mashup Get Timeline uses the same date and
 response checks as Plugin Setting Get Timeline. Do not send device
 hours or source filters.
 
+Mashup Update and Reset Health use one resolved credential per item.
+Check the target before the write. Update compares the input version
+with Get and sends it in the PATCH to detect concurrent changes. Check
+selected and unselected settings in the response and in a new read.
+Reset Health checks the success flag and reads health and settings
+again. Neither operation retries a failed write or verification.
+
 Playlist Item edits use a fixed device ID and a single resolved Account API
 credential for each input item. Move, Set Duration, Add to Device, Duplicate, Reorder,
 Remove From Device, Set Appearance and Reset Appearance require read access

@@ -44,7 +44,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | App | Add Fleet Device, Get Fleet, Install, List, List Fleet Devices, List Installations, Push Fleet, Push Fleet Device, Remove Fleet Device, Remove Fleet Master, Set Fleet Master, Uninstall, Update Fleet Alerts, Update Fleet Settings |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
-| TRMNL | Mashup | Get, Get Timeline |
+| TRMNL | Mashup | Get, Get Timeline, Reset Health, Update |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
 | TRMNL | Playlist Item | List, List by Device, Get Schedule, Replace Schedule, Clear Schedule, Set Visibility, Set Visibility in Bulk, Move, Set Duration, Add to Device, Duplicate, Reorder, Remove From Device, Set Appearance, Reset Appearance |
@@ -702,7 +702,7 @@ A gap is a period with no scheduled item. Days run from Sunday (0) to
 Saturday (6). Each window gives the start and end minutes from midnight
 in the account time zone. The end minute is inclusive.
 
-## Inspect a mashup
+## Inspect or change a mashup
 
 A mashup combines several plugin settings on one screen. Use **Playlist
 Item → List by Device** and copy the numeric `mashup_id` to **Mashup ID**.
@@ -717,6 +717,31 @@ Use **TRMNL Account API** with read access.
   it empty for today. Check `available`, `query_failed` and `truncated`
   before using recorded events. Expected events are predictions. Protect
   access to saved executions.
+
+For changes, use read and content access. Leave **Retry On Fail** off.
+Confirm the operation for all input items. A mashup can appear on more
+than one device.
+
+- **Update** requires **Mashup Version** from Get. Review the current
+  positions before each update. Enter only the fields to change in
+  **Mashup Changes**. Use positive integer plugin setting IDs in
+  `contents`. Use `small`, `regular`, `large`, `xlarge` or `null` in
+  `text_scales`. A null value restores the device scale. The optional
+  `health_notification_enabled` and `stopped_notification_enabled`
+  fields take booleans. These settings can change email alerts.
+- **Reset Health** asks TRMNL to resume renders. The node checks for
+  healthy status and zero retries. Check the screen separately.
+
+This example puts plugin setting 123 in position b and restores the
+device text scale in position a.
+
+```json
+{ "contents": { "b": 123 }, "text_scales": { "a": null } }
+```
+
+Both operations return `operation`, `success`, `id` and `version` after
+verification. If the version is stale or verification fails, use Get
+and check the saved settings before you send another change.
 
 ## Schedule playlist items
 

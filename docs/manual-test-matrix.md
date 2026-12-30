@@ -363,6 +363,8 @@ only the test installation and verify the original state afterwards.
 | MT-136 | Account → Update Profile | Back up the profile in memory. Confirm that a wrong expected ID blocks the write. Submit the existing title bar setting and check the complete profile independently. Keep the key and personal values out of results and logs. |
 | MT-137 | Mashup → Get | Back up the plugins and playlists. Use a disposable mashup with one empty position. Compare the summary and version with an independent read. Check that the error message is absent. |
 | MT-138 | Mashup → Get Timeline | Compare today and a past date with separate API reads. Remove the disposable playlist item and plugin. Check that the mashup is gone and the original settings and playlists match the backups. |
+| MT-139 | Mashup → Update | Back up both playlists and plugin settings. On a disposable mashup, assign the second position and change the first text scale. Clear the scale with null. Check both positions and the version. Confirm that a stale version cannot change the mashup. |
+| MT-140 | Mashup → Reset Health | Reset the disposable mashup. Check health, the retry count and the saved settings in a separate read. Remove the test item and plugin. Verify that Get returns 404 and the original playlists and settings match the backups. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the
