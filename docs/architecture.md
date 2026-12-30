@@ -243,6 +243,9 @@ IDs and unexpected nested data. Preserve nulls for unset preferences.
 Validate the entire list before emitting items. Scope integration IDs by
 type and keep calendar IDs prefixed by provider. Expose a sync error flag
 to avoid storing messages that can contain private feed URLs.
+Room Booking settings updates require a fixed confirmation. Reject empty
+patches and automatic retries. Preserve false values and send null only
+for explicit resets. Compare the returned settings with every sent field.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.

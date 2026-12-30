@@ -118,6 +118,8 @@ function describeRetryAfter(retryAfter: string, action = 'Retry'): string {
 }
 
 function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: unknown): string {
+	if (context.resource === 'roomBooking' && context.operation === 'updateSettings')
+		return 'TRMNL rejected the settings. Check the IANA time zone name and selected changes.';
 	if (context.resource === 'app' && context.operation === 'pushFleet')
 		return 'TRMNL rejected the fleet push. Check the master device with Get Fleet.';
 	if (context.resource === 'savedPlaylist') {
@@ -197,6 +199,8 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.resource === 'roomBooking')
+		return 'TRMNL may have applied the change. Check Get Settings before retrying.';
 	if (context.resource === 'app') {
 		if (context.operation === 'pushFleet' || context.operation === 'pushFleetDevice')
 			return 'A push may already be queued. Check Get Fleet and List Fleet Devices before requesting another push.';
@@ -521,7 +525,7 @@ function getApiErrorMessage(
 			return 'TRMNL denied playlist item removal (HTTP 403). Check delete access and device permissions.';
 		if (context.resource === 'account' && context.operation === 'getProfile')
 			return 'TRMNL denied access to the profile (HTTP 403). Check profile access for this Account API key.';
-		if (context.resource === 'app' && context.write) {
+		if ((context.resource === 'app' || context.resource === 'roomBooking') && context.write) {
 			const scope = context.operation === 'uninstall' ? 'delete' : 'apps';
 			return `TRMNL denied the app change (HTTP 403). Check ${scope} access for this Account API key.`;
 		}
@@ -555,6 +559,9 @@ function getApiErrorMessage(
 		return 'The preview job expired or does not exist (HTTP 410). Check the Job ID or start a new preview.';
 	}
 
+	if (context.resource === 'roomBooking' && statusCode === 402)
+		return 'TRMNL locked Room Booking changes (HTTP 402). Check Get Billing before retrying.';
+
 	if (context.resource === 'app' && context.operation === 'uninstall' && statusCode === 502)
 		return 'TRMNL did not confirm the uninstall (HTTP 502). Subscription cancellation may have failed. Check List Installations and billing before trying again.';
 
@@ -579,6 +586,7 @@ function getApiErrorMessage(
 
 		if (
 			(context.resource === 'app' ||
+				context.resource === 'roomBooking' ||
 				context.resource === 'savedPlaylist' ||
 				(context.resource === 'playlistItem' &&
 					[

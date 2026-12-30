@@ -338,6 +338,7 @@ only the test installation and verify the original state afterwards.
 | MT-111 | Room Booking → List Calendars | Compare empty results and a disposable public iCal feed. Check the typed ID and sync flag. Omit feed URLs, links, tokens and raw errors. |
 | MT-112 | Room Booking → List Collections | Compare membership and layout for a disposable group containing the test feed. Delete the group before deleting the calendar. |
 | MT-113 | Room Booking → List Integrations | Compare with an independent read. An empty installation emits no items. Use fixtures to verify that emails and labels stay private. |
+| MT-114 | Room Booking → Update Settings | Save the original settings. Change display preferences, window and time zone without opening public bookings. Compare all fields independently. Restore and verify before uninstalling. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the
