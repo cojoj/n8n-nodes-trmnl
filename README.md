@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | App | List, List Installations |
-| TRMNL | Author | Get Analytics, List Search Insights |
+| TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
 | TRMNL | Device | List, Get, Get Timeline, Get Logs, Get Forecast, Get Playlist Coverage, List Models, List Palettes, List Firmware, Get Firmware, List Flash Firmware, Update Sleep Mode, Set Refresh Interval, Update Notifications, Rename, Set Orientation, Identify |
@@ -137,9 +137,18 @@ Use **Author** with the **TRMNL Account API**.
   plugin or recipe for at least five users in the last 30 days. TRMNL puts
   the most frequent terms first. The `demand` field gives a range such as
   `5+`. It does not give an exact count.
+- **List Plugin Errors** returns one item per current error group from the
+  last week. Use `owner` to find who can act on the error. Check `hidden`
+  before sending a notification. Enable **Include Error Messages** to
+  return `message`.
+- **Get Uninstall Feedback** returns totals, reasons and recent comment
+  metadata in one item. Enable **Include Comment Text** to return
+  `detail` in each entry of `recent_comments`.
 
-Protect execution data. Treat search terms and plugin names as input from
-other users.
+Both text options are off by default. TRMNL sends the original text to
+the node. The node omits it from the output unless you enable the matching
+option. Protect execution data. Treat search terms, plugin names, messages
+and comments as input from other users.
 
 ## Check the TRMNL platform
 

@@ -1,7 +1,7 @@
 import type { IDataObject } from 'n8n-workflow';
 
 import { accepted } from '../utils';
-import { isCalendarDate } from './diagnostics';
+import { isCalendarDate, isTimestamp } from './diagnostics';
 import { nonEmpty } from './discovery';
 
 function count(value: unknown): value is number {
@@ -76,4 +76,98 @@ export function searchInsights(data: unknown): IDataObject[] | undefined {
 		items.push({ query: row.query, demand: row.demand });
 	}
 	return items;
+}
+
+function nullableText(value: unknown): value is string | null {
+	return value === null || typeof value === 'string';
+}
+
+export function pluginErrors(data: unknown, includeMessage: boolean): IDataObject[] | undefined {
+	if (!Array.isArray(data)) return;
+	const items = [];
+	for (const row of data) {
+		if (!accepted(row)) return;
+		const {
+			kind,
+			subject_id,
+			plugin_name,
+			owner,
+			message,
+			count: occurrences,
+			last_seen,
+			hidden,
+		} = row;
+		if (
+			(kind !== 'recipe' && kind !== 'third_party') ||
+			!count(subject_id) ||
+			subject_id === 0 ||
+			!nullableText(plugin_name) ||
+			typeof owner !== 'string' ||
+			!['author', 'upstream', 'installer_connection', 'installer_setup'].includes(owner) ||
+			typeof message !== 'string' ||
+			!count(occurrences) ||
+			!isTimestamp(last_seen) ||
+			typeof hidden !== 'boolean'
+		)
+			return;
+		items.push({
+			kind,
+			subject_id,
+			plugin_name,
+			owner,
+			count: occurrences,
+			last_seen,
+			hidden,
+			...(includeMessage ? { message } : {}),
+		});
+	}
+	return items;
+}
+
+export function uninstallFeedback(data: unknown, includeText: boolean): IDataObject[] | undefined {
+	if (!accepted(data)) return;
+	const { total, window_days, typical_days_installed } = data;
+	if (
+		!count(total) ||
+		!count(window_days) ||
+		!window_days ||
+		(typical_days_installed !== null && !count(typical_days_installed)) ||
+		!Array.isArray(data.reason_breakdown) ||
+		!Array.isArray(data.recent_comments)
+	)
+		return;
+	const reasons: Array<[string, number]> = [];
+	for (const pair of data.reason_breakdown) {
+		if (!Array.isArray(pair) || pair.length !== 2 || !nonEmpty(pair[0]) || !count(pair[1])) return;
+		reasons.push([pair[0], pair[1]]);
+	}
+	const comments = [];
+	for (const comment of data.recent_comments) {
+		if (!accepted(comment)) return;
+		const { detail, created_at, kind_label, reason_label, plugin_name } = comment;
+		if (
+			!isTimestamp(created_at) ||
+			typeof detail !== 'string' ||
+			!nonEmpty(plugin_name) ||
+			!nullableText(kind_label) ||
+			!nullableText(reason_label)
+		)
+			return;
+		comments.push({
+			created_at,
+			plugin_name,
+			kind_label,
+			reason_label,
+			...(includeText ? { detail } : {}),
+		});
+	}
+	return [
+		{
+			total,
+			window_days,
+			typical_days_installed,
+			reason_breakdown: reasons,
+			recent_comments: comments,
+		},
+	];
 }
