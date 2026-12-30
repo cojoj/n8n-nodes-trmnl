@@ -36,6 +36,9 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 
 ## Nodes and Operations
 
+See the [API coverage table](https://github.com/cojoj/n8n-nodes-trmnl/blob/main/docs/api-coverage.md)
+for the REST routes, saved action names and remaining gaps.
+
 <!-- prettier-ignore -->
 | Node | Resource | Operations |
 | --- | --- | --- |
