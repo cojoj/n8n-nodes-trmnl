@@ -63,6 +63,10 @@ function profileGuidance(phase: NonNullable<TrmnlApiRequestContext['profilePhase
 export function changeGuidance(context: Context, status?: number) {
 	if (context.mashupPhase) {
 		if (context.mashupPhase === 'before') return 'No mashup change was sent.';
+		if (context.operation === 'create')
+			return rejected(context.mashupPhase, status)
+				? 'TRMNL rejected the new playlist item. Leave Retry On Fail off.'
+				: 'The new item may already be visible. Check Playlist Item List by Device before repeating it. Leave Retry On Fail off.';
 		if (context.mashupPhase === 'write' && status === 409)
 			return 'Version conflict. Check Mashup Get and review the current positions.';
 		if (rejected(context.mashupPhase, status))

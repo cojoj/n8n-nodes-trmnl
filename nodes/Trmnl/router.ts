@@ -34,6 +34,7 @@ import { editPlaylist } from './actions/playlistEdit';
 import { transferPluginFiles } from './actions/pluginFiles';
 import { readMashup } from './actions/mashup';
 import { changeMashup } from './actions/mashupChanges';
+import { createMashup } from './actions/mashupCreate';
 import { managePlugin } from './actions/pluginManagement';
 import { removeTransform } from './actions/pluginTransform';
 import { renderMarkup } from './actions/markup';
@@ -153,6 +154,7 @@ async function routeJsonOperation(
 		return [await changeBookingLogo(this, itemIndex, operation)];
 	if (resource === 'mashup' && (operation === 'get' || operation === 'getTimeline'))
 		return [await readMashup(this, itemIndex, operation)];
+	if (resource === 'mashup' && operation === 'create') return [await createMashup(this, itemIndex)];
 	if (resource === 'mashup' && (operation === 'update' || operation === 'resetHealth'))
 		return [await changeMashup(this, itemIndex, operation)];
 	if (resource === 'account' && operation === 'getProfile')

@@ -164,6 +164,13 @@ Send a single identification request. HTTP 202 with `data.success` set to
 true confirms only that TRMNL queued the request. No Device Display API
 request is necessary.
 
+Mashup Create checks the device layouts and the original playlist.
+After one POST, verify a single insertion and the existing item order,
+targets, durations and visibility. Read back the new layout, cells,
+settings and scales. A 1x1 layout adds a plain item. Verify its plugin
+setting in the playlist. Reject a scale override for this layout because
+the API accepts the field but discards it.
+
 Mashup Get checks the numeric mashup ID, position keys and settings
 before returning a summary. Omit raw error text. Keep the opaque
 version for later updates. Mashup Get Timeline uses the same date and

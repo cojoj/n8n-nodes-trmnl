@@ -55,38 +55,14 @@ export function mashupDetails(
 	for (const [pos, scale] of Object.entries(text_scales)) {
 		if (!keys.has(pos) || typeof scale !== 'string' || !scales.includes(scale)) return;
 	}
-	const cells: IDataObject[] = [];
+	const cells = layout === '3x3' ? mashupGrid(grid_config) : null;
 	if (layout === '3x3') {
-		if (!Array.isArray(grid_config) || grid_config.length !== keys.size) return;
-		const remaining = new Set(keys);
-		const occupied = new Set<number>();
-		for (const cell of grid_config) {
-			if (!isObject(cell)) return;
-			const { pos, col, row, cs, rs } = cell;
-			if (
-				typeof pos !== 'string' ||
-				!remaining.delete(pos) ||
-				!count(col) ||
-				!count(row) ||
-				!count(cs) ||
-				!count(rs) ||
-				!col ||
-				!row ||
-				!cs ||
-				!rs ||
-				col + cs > 4 ||
-				row + rs > 4
-			)
-				return;
-			for (let x = col; x < col + cs; x++) {
-				for (let y = row; y < row + rs; y++) {
-					const index = 3 * (y - 1) + x;
-					if (occupied.has(index)) return;
-					occupied.add(index);
-				}
-			}
-			cells.push({ pos, col, row, cs, rs });
-		}
+		if (
+			!cells ||
+			cells.length !== keys.size ||
+			cells.some((cell) => typeof cell.pos !== 'string' || !keys.has(cell.pos))
+		)
+			return;
 	} else if (grid_config !== null) return;
 	return {
 		id,
@@ -95,7 +71,7 @@ export function mashupDetails(
 		positions: [...keys],
 		contents,
 		text_scales,
-		grid_config: grid_config === null ? null : cells,
+		grid_config: cells,
 		state,
 		error_retry_count,
 		health_notification_enabled,
@@ -167,4 +143,43 @@ export function verifiesMashup(before: IDataObject, changes: IDataObject, saved:
 			return false;
 	}
 	return true;
+}
+
+export function mashupGrid(grid_config: unknown, strict = false) {
+	const cells: IDataObject[] = [];
+
+	if (!Array.isArray(grid_config) || !grid_config.length || grid_config.length > 9) return;
+	const seen = new Set<string>();
+	const occupied = new Set<number>();
+	for (const cell of grid_config) {
+		if (!isObject(cell)) return;
+		const { pos, col, row, cs, rs } = cell;
+		if (
+			typeof pos !== 'string' ||
+			!/^[a-i]$/.test(pos) ||
+			seen.has(pos) ||
+			(strict && Object.keys(cell).length !== 5) ||
+			!count(col) ||
+			!count(row) ||
+			!count(cs) ||
+			!count(rs) ||
+			!col ||
+			!row ||
+			!cs ||
+			!rs ||
+			col + cs > 4 ||
+			row + rs > 4
+		)
+			return;
+		for (let x = col; x < col + cs; x++) {
+			for (let y = row; y < row + rs; y++) {
+				const index = 3 * (y - 1) + x;
+				if (occupied.has(index)) return;
+				occupied.add(index);
+			}
+		}
+		seen.add(pos);
+		cells.push({ pos, col, row, cs, rs });
+	}
+	return cells;
 }

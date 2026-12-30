@@ -427,3 +427,215 @@ describe('Mashup changes', () => {
 		);
 	});
 });
+
+const layout = { layout: '1Lx1R', contents: { a: 42 }, text_scales: { a: 'regular' } };
+const grid = [
+	{ pos: 'a', col: 1, row: 1, cs: 1, rs: 3 },
+	{ pos: 'b', col: 2, row: 1, cs: 2, rs: 3 },
+];
+const create = {
+	resource: 'mashup',
+	operation: 'create',
+	deviceId: '9',
+	mashupLayout: JSON.stringify(layout),
+	confirmMashupCreate: true,
+};
+const device = ok({ id: 9, mashup_layouts: { '1Lx1R': ['a', 'b'], '1x1': ['a'], '3x3': [] } });
+const old = { device_id: 9, id: 5, plugin_setting_id: 31, visible: false, duration: 20 };
+const added = { device_id: 9, id: 7, mashup_id: 13, visible: true };
+const before = ok([old]);
+const after = ok([added, old]);
+const created = {
+	operation: 'create',
+	success: true,
+	deviceId: 9,
+	playlistItemId: 7,
+	visible: true,
+};
+describe('Mashup creation', () => {
+	it('reloads only active parameters and keeps confirmation fixed', () => {
+		for (const typeVersion of [1, 1.1, 1.2, 1.3]) {
+			const { parameters } = reloadNode({
+				typeVersion,
+				parameters: { ...update, ...reset, ...create },
+			});
+			assert.deepEqual(parameters, create);
+		}
+		const field = new Trmnl().description.properties.find((p) => p.name === 'confirmMashupCreate');
+		assert.equal(field.default, false);
+		assert.equal(field.noDataExpression, true);
+	});
+	it('checks supported positions, verifies insertion and reads back the new mashup', async () => {
+		const { run, calls } = setup(
+			create,
+			[device, before, ok(added), after, ok({ ...details, error_message: secret })],
+			{ continueOnFail: false },
+		);
+		assert.deepEqual(await run(), [
+			{ json: { ...created, mashupId: 13, version: 'v2' }, pairedItem: { item: 0 } },
+		]);
+		assert.deepEqual(
+			calls.map(({ req }) => [req.method, req.url]),
+			[
+				['GET', 'https://trmnl.com/api/devices/9'],
+				['GET', 'https://trmnl.com/api/devices/9/playlist_items'],
+				['POST', 'https://trmnl.com/api/devices/9/mashups'],
+				['GET', 'https://trmnl.com/api/devices/9/playlist_items'],
+				['GET', 'https://trmnl.com/api/mashups/13'],
+			],
+		);
+		assert.deepEqual(calls[2].req.body, layout);
+		assert.ok(
+			calls.every(
+				({ auth, req, key }) =>
+					auth === 'trmnlAccountApi' &&
+					key === 'user_test' &&
+					req.disableFollowRedirect &&
+					req.ignoreHttpStatusErrors,
+			),
+		);
+	});
+	it('allows a plain item for 1x1 and requires the selected setting', async () => {
+		const plain = { ...create, mashupLayout: { layout: '1x1', contents: { a: 42 } } };
+		const row = { ...old, id: 7, visible: true, plugin_setting_id: 42 };
+		const { run, calls } = setup(plain, [device, ok([]), ok(row), ok([row])]);
+		assert.deepEqual((await run())[0].json, { ...created, pluginSettingId: 42 });
+		assert.equal(calls.length, 4);
+		for (const wrong of [added, { ...row, plugin_setting_id: 3 }, { ...row, mashup_id: 1 }]) {
+			assert.ok((await setup(plain, [device, before, ok(wrong)]).run())[0].json.error);
+		}
+	});
+	it('matches 3x3 spans by position regardless of cell order', async () => {
+		const custom = { ...create, mashupLayout: { ...layout, layout: '3x3', grid_config: grid } };
+		for (const cells of [
+			[grid[1], grid[0]],
+			[
+				{ ...grid[0], cs: 2 },
+				{ ...grid[1], col: 3, cs: 1 },
+			],
+		]) {
+			const { run, calls } = setup(custom, [
+				device,
+				before,
+				ok(added),
+				after,
+				ok({ ...details, layout: '3x3', grid_config: cells }),
+			]);
+			const [result] = await run();
+			assert.deepEqual(calls[2].req.body, custom.mashupLayout);
+			if (cells[0].pos === 'b') assert.equal(result.json.success, true);
+			else assert.match(result.json.error, /List by Device/);
+		}
+	});
+	it('prevents malformed grids, unsupported 1x1 scales and ambiguous requests before HTTP', async () => {
+		for (const params of [
+			{ ...create, confirmMashupCreate: '={{true}}' },
+			{ ...create, deviceId: '9/other' },
+			...[
+				null,
+				{},
+				{ ...layout, layout: 'other' },
+				{ ...layout, contents: {} },
+				{ ...layout, other: secret },
+				{ ...layout, layout: '1x1' },
+				{ layout: '1x1', contents: { b: 42 } },
+				{ ...layout, grid_config: grid },
+				{ ...layout, text_scales: { a: null } },
+				'{"layout":"1x1","contents":{"a":1,"a":2}}',
+				'{"layout":"1x1","contents":{"a":1.000000000000001}}',
+				...[
+					undefined,
+					[],
+					[grid[1]],
+					[grid[0], grid[0]],
+					[{ ...grid[0], extra: 1 }],
+					[{ ...grid[0], row: 0 }],
+					[grid[0], { ...grid[1], col: 1 }],
+				].map((grid_config) => ({ ...layout, layout: '3x3', grid_config })),
+			].map((mashupLayout) => ({ ...create, mashupLayout })),
+		]) {
+			const { run, calls } = setup(params);
+			assert.ok((await run())[0].json.error);
+			assert.equal(calls.length, 0);
+		}
+		const { run, context, calls } = setup(create);
+		context.getNode().retryOnFail = true;
+		assert.match((await run())[0].json.error, /Retry On Fail/);
+		assert.equal(calls.length, 0);
+	});
+	it('rejects unsupported layouts, missing positions, wrong devices and invalid snapshots before POST', async () => {
+		for (const replies of [
+			[ok({ id: 8, mashup_layouts: {} })],
+			[ok({ id: 9 })],
+			...[
+				{},
+				...[['a', 'a'], ['b', 'a'], ['a'], null, ['a', 'b', 'c']].map((v) => ({ '1Lx1R': v })),
+			].map((mashup_layouts) => [ok({ id: 9, mashup_layouts })]),
+			[device, ok([old, old])],
+			[device, ok([{ ...old, device_id: 1 }])],
+		]) {
+			const { run, calls } = setup(create, replies);
+			assert.ok((await run())[0].json.error);
+			assert.equal(calls.length, replies.length);
+		}
+	});
+	it('does not report success for mismatched identities or concurrent edits', async () => {
+		for (const replies of [
+			...[
+				old,
+				{ ...added, id: 5 },
+				{ ...added, device_id: 8 },
+				{ ...added, plugin_setting_id: 42 },
+				{ ...added, mashup_id: 0 },
+			].map((row) => [device, before, ok(row)]),
+			[device, ok([{ ...old, plugin_setting_id: null, mashup_id: 13 }]), ok(added)],
+			...[
+				[added],
+				[old],
+				[{ ...old, visible: true }, added],
+				[old, { ...added, mashup_id: 12 }],
+				[old, added, { ...old, id: 2 }],
+			].map((rows) => [device, before, ok(added), ok(rows)]),
+			...[
+				{ contents: { a: 1 } },
+				{ text_scales: {} },
+				{ positions: ['a'] },
+				{ layout: '1Tx1B' },
+				{ id: 1 },
+			].map((fields) => [device, before, ok(added), after, ok({ ...details, ...fields })]),
+		]) {
+			const { run, calls } = setup(create, replies);
+			assert.match((await run())[0].json.error, /List by Device/);
+			assert.equal(calls.length, replies.length);
+			assert.equal(calls.filter((c) => c.req.method === 'POST').length, 1);
+		}
+	});
+	it('pairs items and warns about uncertain writes without leaking request data', async () => {
+		const failed = (statusCode) => ({ statusCode, body: { error: secret } });
+		for (const [replies, msg] of [
+			[[failed(403)], /No mashup change/],
+			[[device, before, failed(422)], /rejected/],
+			[[device, before, new Error(secret)], /already be visible/],
+			[[device, before, ok(added), failed(403)], /already be visible/],
+			[[device, before, ok(added), after, failed(429)], /already be visible/],
+		]) {
+			const { run, calls } = setup(
+				create,
+				[...replies, device, before, ok(added), after, ok(details)],
+				{
+					inputItems: [{ json: {} }, { json: {} }],
+					credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+				},
+			);
+			const [one, two] = await run();
+			assert.match(one.json.error, msg);
+			assert.equal(JSON.stringify(one).includes(secret), false);
+			assert.deepEqual([one.pairedItem.item, two.pairedItem.item], [0, 1]);
+			assert.ok(two.json.success);
+			assert.deepEqual(
+				calls.map((c) => c.key),
+				[...replies.map(() => 'first'), ...Array(5).fill('second')],
+			);
+		}
+	});
+});
