@@ -350,6 +350,7 @@ only the test installation and verify the original state afterwards.
 | MT-123 | Room Booking → Create Calendar | Add a public test feed to the disposable installation. Match the ID, name and type independently and check for zero assigned screens. |
 | MT-124 | Room Booking → Refetch Calendar | Refresh the test feed once. Check the typed ID, sync time and error flag with an independent read. |
 | MT-125 | Room Booking → Delete Calendar | Delete only the test feed. Verify an empty calendar list and no billable resources before uninstalling. |
+| MT-126 | Room Booking → Update Calendar | Save a disposable feed and all settings privately. Change selected fields and verify independently. Restore the original fields, verify, then remove the feed. Test provider overrides with fixtures. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the

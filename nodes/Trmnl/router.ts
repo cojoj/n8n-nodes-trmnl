@@ -113,6 +113,7 @@ async function routeJsonOperation(
 	if (
 		resource === 'roomBooking' &&
 		(operation === 'createCalendar' ||
+			operation === 'updateCalendar' ||
 			operation === 'deleteCalendar' ||
 			operation === 'refetchCalendar')
 	)
