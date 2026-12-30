@@ -272,3 +272,181 @@ describe('App installation changes', () => {
 		}
 	});
 });
+
+describe('Fleet reads', () => {
+	const get = { resource: 'app', operation: 'getFleet', appInstallationId: active.id };
+	const devices = { ...get, operation: 'listFleetDevices' };
+	const master = {
+		device_id: 1,
+		name: 'Lobby',
+		role: 'master',
+		check_in_state: 'on_time',
+		expected_check_in_at: '2026-03-01T04:30:00Z',
+		last_pushed_at: null,
+		in_sync: true,
+	};
+	const mirror = {
+		...master,
+		device_id: 2,
+		name: null,
+		role: 'mirror',
+		check_in_state: null,
+		expected_check_in_at: null,
+		in_sync: false,
+	};
+	const alerts = { enabled: true, threshold_minutes: 60 };
+	const fleet = {
+		id: active.id,
+		name: 'Fleet',
+		master,
+		mirror_count: 1,
+		needs_push_count: 1,
+		overdue_count: 0,
+		last_pushed_at: null,
+		inherited_settings: ['refresh_interval', 'orientation', 'sleep', 'palette'],
+		alerts,
+	};
+	const address = 'example@example.invalid';
+	const raw = {
+		...fleet,
+		other: 'private',
+		alerts: { ...alerts, email: address, extra: 'private' },
+		master: { ...master, extra: 'private' },
+	};
+
+	it('keeps the installation ID across reads and drops unrelated controls', () => {
+		const { properties } = new Trmnl().description;
+		assert.equal(properties.find((p) => p.name === 'includeFleetEmail').noDataExpression, true);
+		for (const typeVersion of [1, 1.1, 1.2, 1.3])
+			for (const p of [get, devices]) {
+				const n = reloadNode({
+					typeVersion,
+					parameters: { ...p, confirmUninstallApp: true, appKey: 'demo', includeFleetEmail: true },
+				});
+				assert.deepEqual(n.parameters, p === get ? { ...get, includeFleetEmail: true } : devices);
+				assert.deepEqual(
+					reloadNode({ typeVersion, parameters: p }).parameters,
+					p === get ? { ...get, includeFleetEmail: false } : devices,
+				);
+			}
+	});
+
+	it('uses fixed GETs with validated installation IDs and no fallback paths', async () => {
+		for (const [p, data, path] of [
+			[get, raw, ''],
+			[devices, [], '/devices'],
+		]) {
+			const t = setup({ ...p, appInstallationId: active.id.toUpperCase() }, [ok(data)]);
+			await t.run();
+			assert.equal(t.calls.length, 1);
+			const [{ auth, req }] = t.calls;
+			assert.equal(auth, 'trmnlAccountApi');
+			assert.equal(req.method, 'GET');
+			assert.equal(req.url, 'https://trmnl.com/api/apps/fleet/' + active.id + path);
+			assert.equal(req.ignoreHttpStatusErrors, true);
+			assert.equal(req.disableFollowRedirect, true);
+			for (const appInstallationId of ['', null, 1, [active.id], active.id + '/devices', 'fleet']) {
+				const bad = setup({ ...p, appInstallationId });
+				await assert.rejects(bad.run, NodeOperationError);
+				assert.deepEqual(bad.calls, []);
+			}
+		}
+	});
+
+	it('filters nested metadata and requires a fixed opt-in for alert email', async () => {
+		for (const flag of [false, undefined, 'true', '={{true}}', true]) {
+			const [r] = await setup({ ...get, includeFleetEmail: flag }, [ok(raw)]).run();
+			assert.deepEqual(
+				r.json,
+				flag === true ? { ...fleet, alerts: { ...alerts, email: address } } : fleet,
+			);
+		}
+		const empty = {
+			...fleet,
+			master: null,
+			mirror_count: 0,
+			needs_push_count: 0,
+			inherited_settings: [],
+			alerts: { ...alerts, email: null },
+		};
+		const [row] = await setup({ ...get, includeFleetEmail: true }, [ok(empty)]).run();
+		assert.deepEqual(row.json, empty);
+	});
+
+	it('preserves member order and nullable reset fields without returning extra data', async () => {
+		assert.deepEqual(await setup(devices, [ok([])]).run(), []);
+		const out = await setup(devices, [ok([raw.master, { ...mirror, extra: 'private' }])]).run();
+		assert.deepEqual(
+			out,
+			[master, mirror].map((json) => ({ json, pairedItem: { item: 0 } })),
+		);
+		for (const check_in_state of ['asleep', 'overdue', 'never_seen']) {
+			const [r] = await setup(devices, [ok([{ ...mirror, check_in_state }])]).run();
+			assert.equal(r.json.check_in_state, check_in_state);
+		}
+	});
+
+	it('rejects invalid counts, mismatched IDs, timestamps and mixed error envelopes', async () => {
+		for (const patch of [
+			{ id: 'bb000000-1100-4000-8000-000000000001' },
+			{ master: mirror },
+			{ master: null, mirror_count: -1 },
+			{ needs_push_count: 2 },
+			{ last_pushed_at: '2026-02-29T00:00:00Z' },
+			{ overdue_count: 0.1 },
+			{ alerts: { ...raw.alerts, email: [] } },
+			{ alerts: { ...raw.alerts, enabled: 'yes' } },
+			{ alerts: { ...raw.alerts, error: 'private' } },
+			{ inherited_settings: ['private'] },
+			{ success: false },
+		]) {
+			await assert.rejects(setup(get, [ok({ ...raw, ...patch })]).run, NodeApiError);
+		}
+		for (const rows of [
+			[master, master],
+			[mirror, master],
+			[master, null],
+			[mirror, mirror],
+			null,
+			...[
+				{ device_id: 0 },
+				{ role: 'user' },
+				{ check_in_state: 'bad' },
+				{ last_pushed_at: 'bad' },
+				{ in_sync: 1 },
+				{ expected_check_in_at: 'bad' },
+				{ error: 'private' },
+			].map((patch) => [master, { ...mirror, ...patch }]),
+		]) {
+			await assert.rejects(setup(devices, [ok(rows)]).run, NodeApiError);
+		}
+	});
+
+	it('keeps failed responses private and resolves a different key for each item', async () => {
+		for (const p of [get, devices]) {
+			const t = setup(
+				p,
+				[
+					{ statusCode: 429, headers: { 'retry-after': '9' }, body: { error: address } },
+					ok(p === get ? raw : [master, mirror]),
+				],
+				{
+					continueOnFail: true,
+					inputItems: [{ json: {} }, { json: {} }],
+					credentialsByItem: ['first', 'second'].map((apiKey) => ({ trmnlAccountApi: { apiKey } })),
+				},
+			);
+			const out = await t.run();
+			assert.deepEqual(
+				t.calls.map((c) => c.key),
+				['first', 'second'],
+			);
+			assert.deepEqual(
+				out.map((r) => r.pairedItem.item),
+				p === get ? [0, 1] : [0, 1, 1],
+			);
+			assert.equal(out[0].json.retryAfter, '9');
+			assert.equal(JSON.stringify(out).includes(address), false);
+		}
+	});
+});

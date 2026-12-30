@@ -2,7 +2,7 @@ import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-wor
 import { NodeOperationError } from 'n8n-workflow';
 
 import { getProfile } from './actions/account';
-import { changeAppInstallation, listApps } from './actions/app';
+import { changeAppInstallation, listApps, readFleet } from './actions/app';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { readAuthor } from './actions/author';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
@@ -90,6 +90,8 @@ async function routeJsonOperation(
 		return [await getProfile(this, itemIndex)];
 	if (resource === 'app' && (operation === 'list' || operation === 'listInstallations'))
 		return listApps(this, itemIndex, operation);
+	if (resource === 'app' && (operation === 'getFleet' || operation === 'listFleetDevices'))
+		return readFleet(this, itemIndex, operation);
 	if (resource === 'app' && (operation === 'install' || operation === 'uninstall'))
 		return [await changeAppInstallation(this, itemIndex, operation)];
 	if (resource === 'asyncPolling' && operation === 'sendCallback' && callback) {

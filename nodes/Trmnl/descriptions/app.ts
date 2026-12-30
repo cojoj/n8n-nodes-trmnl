@@ -9,6 +9,12 @@ export const appProperties: INodeProperties[] = [
 		displayOptions: { show: { resource: ['app'] } },
 		options: [
 			{
+				name: 'Get Fleet',
+				value: 'getFleet',
+				description: 'Get the master device, mirror counts, inherited settings and alerts',
+				action: 'Get a fleet',
+			},
+			{
 				name: 'Install',
 				value: 'install',
 				description: 'Install an app or return its existing installation',
@@ -19,6 +25,12 @@ export const appProperties: INodeProperties[] = [
 				value: 'list',
 				description: 'Read the app catalog and installation status for this account',
 				action: 'List apps',
+			},
+			{
+				name: 'List Fleet Devices',
+				value: 'listFleetDevices',
+				description: 'Get one item per fleet device in TRMNL order',
+				action: 'List fleet devices',
 			},
 			{
 				name: 'List Installations',
@@ -51,8 +63,19 @@ export const appProperties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
-		displayOptions: { show: { resource: ['app'], operation: ['uninstall'] } },
+		displayOptions: {
+			show: { resource: ['app'], operation: ['uninstall', 'getFleet', 'listFleetDevices'] },
+		},
 		description: 'Installation UUID from List Installations',
+	},
+	{
+		displayName: 'Include Alert Email',
+		name: 'includeFleetEmail',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['app'], operation: ['getFleet'] } },
+		description: 'Whether to include the alert email address in execution data',
 	},
 	{
 		displayName: 'Confirm Uninstall',

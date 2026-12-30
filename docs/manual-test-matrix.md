@@ -311,6 +311,8 @@ Use the Account API. Compare the output with separate authenticated reads.
 | MT-88 | App → List Installations | Check each active installation against `/api/apps/installations`. An empty list returns no items. |
 | MT-96 | App → Install | Back up the catalog, installations, devices and playlists. Use an uninstalled app without charges or device bindings. Check the returned key and UUID against List Installations. Install again and verify the same UUID. |
 | MT-97 | App → Uninstall | Target only the new disposable installation. Check there are no associated resources and confirm removal. Verify the empty 204, the installation list, catalog and original device and playlist state. |
+| MT-98 | App → Get Fleet | Compare the summary, master, settings and counts with a separate read. Confirm that only Include Alert Email adds the address field. |
+| MT-99 | App → List Fleet Devices | Compare IDs and roles in API order. Check that an empty fleet returns zero items. If using a disposable installation, follow MT-96 and MT-97 and verify restoration. |
 
 ## Author analytics
 

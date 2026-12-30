@@ -41,7 +41,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | --- | --- | --- |
 | TRMNL | Private Plugin | Set Content, Get Content |
 | TRMNL | Account | Get Profile |
-| TRMNL | App | Install, List, List Installations, Uninstall |
+| TRMNL | App | Get Fleet, Install, List, List Fleet Devices, List Installations, Uninstall |
 | TRMNL | Author | Get Analytics, Get Uninstall Feedback, List Plugin Errors, List Plugins, List Search Insights |
 | TRMNL | Markup | Render |
 | TRMNL | Platform | Get Framework, Get Server IPs |
@@ -147,6 +147,21 @@ Use the **TRMNL Account API**. Leave **Retry On Fail** off for changes.
   `operation` and `id`.
 
 If a write is interrupted, check **List Installations** before trying again.
+
+### Inspect a fleet
+
+Use **App → List Installations** and select the installation with
+`app_key` equal to `fleet`. Pass its `id` to either read.
+
+- **Get Fleet** returns the master, mirror counts, last push time,
+  inherited settings and alert configuration. The master can be null.
+  Turn on **Include Alert Email** only when the workflow needs that
+  address. Protect saved executions that include it.
+- **List Fleet Devices** returns one item per member, with the master
+  first when present. An empty fleet produces no items. A reset device
+  can have a null name or check-in state.
+
+Neither operation pushes changes to devices.
 
 ## Check plugin analytics and demand
 
