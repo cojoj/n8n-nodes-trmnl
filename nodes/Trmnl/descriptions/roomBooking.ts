@@ -41,10 +41,22 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'List room bookings',
 			},
 			{
+				name: 'List Calendar Screens',
+				value: 'listCalendarScreens',
+				description: 'Read the screens assigned to a room calendar',
+				action: 'List room booking calendar screens',
+			},
+			{
 				name: 'List Calendars',
 				value: 'listCalendars',
 				description: 'List iCal feeds and selected Google and Microsoft calendars',
 				action: 'List room booking calendars',
+			},
+			{
+				name: 'List Collection Screens',
+				value: 'listCollectionScreens',
+				description: 'Read the screens assigned to a calendar collection',
+				action: 'List room booking collection screens',
 			},
 			{
 				name: 'List Collections',
@@ -107,9 +119,36 @@ export const roomBookingProperties: INodeProperties[] = [
 		required: true,
 		default: '',
 		displayOptions: {
-			show: { resource: ['roomBooking'], operation: ['getCalendar', 'listBookings'] },
+			show: {
+				resource: ['roomBooking'],
+				operation: ['getCalendar', 'listBookings', 'listCalendarScreens'],
+			},
 		},
 		description: 'Typed ID from List Calendars, for example ical:12',
+	},
+	{
+		displayName: 'Collection ID',
+		name: 'bookingCollectionId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['listCollectionScreens'] } },
+		description: 'Numeric ID from List Collections',
+	},
+	{
+		displayName: 'Include Screen URL',
+		name: 'includeBookingScreenUrl',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: {
+			show: {
+				resource: ['roomBooking'],
+				operation: ['listCalendarScreens', 'listCollectionScreens'],
+			},
+		},
+		description:
+			'Whether to include the signed image URL in execution data. Anyone with the URL can view the screen until it expires.',
 	},
 	{
 		displayName: 'Booking Window',

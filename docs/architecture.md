@@ -246,6 +246,8 @@ to avoid storing messages that can contain private feed URLs.
 Match the calendar ID before returning bookings. Preserve timestamp
 precision and offsets. Check each event and omit titles at every level
 unless the user enables the fixed title option.
+Keep pending room screens as null. Select screen fields explicitly. Include
+the signed HTTPS URL only with fixed consent and never fetch it in the node.
 Room Booking settings updates require a fixed confirmation. Reject empty
 patches and automatic retries. Preserve false values and send null only
 for explicit resets. Compare the returned settings with every sent field.
