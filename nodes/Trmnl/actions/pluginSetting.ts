@@ -8,28 +8,17 @@ import { isObject, normalizeResponse, unwrapValidationResult } from '../utils';
 const PLUGIN_SETTING_UUID_PATTERN = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_-]+$/;
 const MARKUP_SIZE_PATTERN = /^(?=.*[A-Za-z0-9])[A-Za-z0-9_-]+$/;
 
-function validatePositiveInteger(value: string): boolean {
+function validatePositiveInteger(value: unknown): boolean {
+	if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0;
+	if (typeof value !== 'string') return false;
 	const numericValue = Number(value);
 
 	return /^\d+$/.test(value) && Number.isSafeInteger(numericValue) && numericValue > 0;
 }
 
-function getPluginSettingUuid(executeFunctions: IExecuteFunctions, itemIndex: number): string {
-	const value = String(executeFunctions.getNodeParameter('pluginSettingUuid', itemIndex)).trim();
-
-	if (!PLUGIN_SETTING_UUID_PATTERN.test(value)) {
-		throw new NodeOperationError(
-			executeFunctions.getNode(),
-			'Plugin Setting UUID may only contain letters, numbers, underscores, or hyphens.',
-			{ itemIndex },
-		);
-	}
-
-	return value;
-}
-
 function getMarkupSize(executeFunctions: IExecuteFunctions, itemIndex: number): string {
-	const value = String(executeFunctions.getNodeParameter('markupSize', itemIndex)).trim();
+	const raw = pluginParameter(executeFunctions, itemIndex, 'markupSize');
+	const value = typeof raw === 'string' ? raw.trim() : '';
 
 	if (!MARKUP_SIZE_PATTERN.test(value)) {
 		throw new NodeOperationError(
@@ -84,9 +73,13 @@ export function pluginTarget(
 	};
 }
 
-function getPluginSettingId(executeFunctions: IExecuteFunctions, itemIndex: number): string {
-	const raw = pluginParameter(executeFunctions, itemIndex, 'pluginSettingId');
-	if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) {
+function getPluginSettingId(
+	executeFunctions: IExecuteFunctions,
+	itemIndex: number,
+	name: 'pluginSettingId' | 'pluginSettingUuid' = 'pluginSettingId',
+): string {
+	const raw = pluginParameter(executeFunctions, itemIndex, name);
+	if (typeof raw === 'number' && validatePositiveInteger(raw)) {
 		return String(raw);
 	}
 	if (typeof raw === 'string') {
@@ -171,13 +164,14 @@ export async function listPluginSettings(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<IDataObject[]> {
-	const pluginId = String(this.getNodeParameter('pluginId', itemIndex, '')).trim();
+	const raw = pluginParameter(this, itemIndex, 'pluginId');
+	const pluginId = typeof raw === 'string' ? raw.trim() : raw;
 	const options: { method: 'GET'; url: string; qs?: IDataObject } = {
 		method: 'GET',
 		url: '/api/plugin_settings',
 	};
 
-	if (pluginId) {
+	if (pluginId !== '') {
 		if (pluginId !== 'calendars' && !validatePositiveInteger(pluginId)) {
 			throw new NodeOperationError(
 				this.getNode(),
@@ -186,7 +180,7 @@ export async function listPluginSettings(
 			);
 		}
 
-		options.qs = { plugin_id: pluginId };
+		options.qs = { plugin_id: String(pluginId) };
 	}
 
 	const response = await trmnlAccountApiRequest.call(this, options, {
@@ -209,7 +203,7 @@ export async function getPluginSettingDetails(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<IDataObject> {
-	const pluginSettingUuid = getPluginSettingUuid(this, itemIndex);
+	const pluginSettingUuid = getPluginSettingId(this, itemIndex, 'pluginSettingUuid');
 	const response = await trmnlAccountApiRequest.call(
 		this,
 		{
@@ -368,7 +362,7 @@ export async function readPluginSettingMarkup(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<IDataObject> {
-	const pluginSettingUuid = getPluginSettingUuid(this, itemIndex);
+	const pluginSettingUuid = getPluginSettingId(this, itemIndex, 'pluginSettingUuid');
 	const size = getMarkupSize(this, itemIndex);
 	const response = await trmnlAccountApiRequest.call(
 		this,
@@ -409,9 +403,12 @@ export async function writePluginSettingMarkup(
 	this: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<IDataObject> {
-	const pluginSettingUuid = getPluginSettingUuid(this, itemIndex);
+	const pluginSettingUuid = getPluginSettingId(this, itemIndex, 'pluginSettingUuid');
 	const size = getMarkupSize(this, itemIndex);
-	const content = this.getNodeParameter('pluginSettingMarkup', itemIndex) as string;
+	const content = this.getNodeParameter('pluginSettingMarkup', itemIndex);
+	if (typeof content !== 'string') {
+		throw new NodeOperationError(this.getNode(), 'Liquid Markup must be a string.', { itemIndex });
+	}
 	const response = await trmnlAccountApiRequest.call(
 		this,
 		{

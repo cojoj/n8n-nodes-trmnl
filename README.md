@@ -1258,6 +1258,18 @@ off.
   a screenshot instead. Wait for any active render to finish first.
   TRMNL returns HTTP 422 when there is no image to remove.
 
+## Read and write plugin markup
+
+For **Get Details**, **Read Markup** and **Write Markup**, enter one UUID
+or a positive numeric ID in **Plugin Setting UUID**. Use a string for
+**Markup Size** and supply **Liquid Markup** as literal text. The node
+keeps Liquid tags and whitespace.
+
+Earlier versions could convert an array to a single ID or size.
+Select one value in your expression. For **Plugin Setting → List**, leave
+**Plugin ID** blank to list all settings. An empty array now fails
+before the request.
+
 ## Preview a saved layout
 
 Use **Plugin Setting → Get Details** to check that the size has saved

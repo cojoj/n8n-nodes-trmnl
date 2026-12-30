@@ -815,6 +815,61 @@ describe('TRMNL node execution', () => {
 		}
 	});
 
+	it('rejects ambiguous Plugin Setting filters instead of dropping or changing the filter', async () => {
+		const base = { resource: 'pluginSetting', operation: 'list' };
+		for (const pluginId of [[], [123], ['calendars'], false, null, {}, 0, 1.5]) {
+			const { context, requests } = createExecuteContext({ parameters: { ...base, pluginId } });
+			await assert.rejects(new Trmnl().execute.call(context), /Plugin ID/);
+			assert.equal(requests.length, 0);
+		}
+		for (const pluginId of [123, ' 00123 ', 'calendars']) {
+			const { requests } = await executeWith({ parameters: { ...base, pluginId } });
+			assert.deepEqual(requests[0].options.qs, { plugin_id: String(pluginId).trim() });
+		}
+	});
+
+	it('checks one target and one size before a markup request and requires text on writes', async () => {
+		const base = {
+			resource: 'pluginSetting',
+			pluginSettingUuid: 'fixture-uuid',
+			markupSize: 'markup_full',
+			pluginSettingMarkup: 'old',
+		};
+		for (const operation of ['getDetails', 'readMarkup', 'writeMarkup']) {
+			const fields = ['pluginSettingUuid'];
+			if (operation !== 'getDetails') fields.push('markupSize');
+			if (operation === 'writeMarkup') fields.push('pluginSettingMarkup');
+			for (const field of fields) {
+				for (const value of [null, false, {}, [base[field]], 0, -1, 1.5]) {
+					const { context, requests } = createExecuteContext({
+						parameters: { ...base, operation, [field]: value },
+					});
+					await assert.rejects(new Trmnl().execute.call(context), /Plugin Setting|Markup/);
+					assert.equal(requests.length, 0);
+				}
+			}
+		}
+	});
+
+	it('keeps numeric plugin targets and literal Liquid text for the original markup controls', async () => {
+		const content = '  {{ message }}\n';
+		for (const operation of ['getDetails', 'readMarkup', 'writeMarkup']) {
+			const { requests } = await executeWith({
+				parameters: {
+					resource: 'pluginSetting',
+					operation,
+					pluginSettingUuid: 301,
+					markupSize: ' markup_custom ',
+					pluginSettingMarkup: content,
+				},
+				httpResponse: { data: { markup: content } },
+			});
+			const suffix = operation === 'getDetails' ? 'details' : 'markup/markup_custom';
+			assert.equal(requests[0].options.url, `https://trmnl.com/api/plugin_settings/301/${suffix}`);
+			if (operation === 'writeMarkup') assert.deepEqual(requests[0].options.body, { content });
+		}
+	});
+
 	it('posts Set Content and returns diagnostic output', async () => {
 		const httpResponse = loadFixture('private-plugin-set-content.json');
 		const { result, requests } = await executeWith({
