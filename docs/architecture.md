@@ -417,6 +417,11 @@ in memory. Check entry names, local and central headers, size limits,
 checksums and UTF-8. Accept stored and deflated entries, including
 TRMNL's ZIP64 size fields. Do not extract files to disk.
 
+Use the shared binary input reader for archives, images and logos.
+Check the size limit before loading a stored file. Check the returned
+byte count against the expected size before parsing or sending the file.
+Keep format checks and size limits specific to the operation.
+
 Before import, verify account ownership, upload permission and the
 total size of the new and retained files.
 Disable redirects and reject Retry On Fail. Send one write and read

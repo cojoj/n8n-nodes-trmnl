@@ -11,6 +11,7 @@ import {
 } from '../helpers/pluginFiles';
 import { buildTrmnlApiError, requestAccountData, resolveAccountCredential } from '../transport';
 import { accepted, isObject, nodeForError, requireNumericId } from '../utils';
+import { readBinaryInput } from './binaryInput';
 
 type Operation = 'downloadArchive' | 'getFiles' | 'importFiles' | 'uploadArchive';
 
@@ -60,17 +61,7 @@ export async function transferPluginFiles(
 			throw fail('Supply the input binary field name.');
 		let zip: Buffer | undefined;
 		try {
-			const binary = ctx.helpers.assertBinaryData(itemIndex, property);
-			const size = binary.id
-				? (binary.bytes ?? (await ctx.helpers.getBinaryMetadata(binary.id)).fileSize)
-				: Buffer.byteLength(binary.data, 'base64');
-			if (
-				Number.isSafeInteger(size) &&
-				size > 0 &&
-				size <= fileLimit &&
-				(binary.bytes === undefined || binary.bytes === size)
-			)
-				zip = await ctx.helpers.getBinaryDataBuffer(itemIndex, property);
+			zip = await readBinaryInput(ctx, itemIndex, property, fileLimit);
 		} catch {
 			throw fail('Could not read the ZIP from the input binary field.');
 		}
