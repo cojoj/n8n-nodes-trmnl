@@ -17,6 +17,12 @@ export const roomBookingProperties: INodeProperties[] = [
 				action: 'Get room booking billing',
 			},
 			{
+				name: 'Get Calendar',
+				value: 'getCalendar',
+				description: 'Read the calendar and its current and upcoming bookings',
+				action: 'Get a room booking calendar',
+			},
+			{
 				name: 'Get Settings',
 				value: 'getSettings',
 				description: 'Read display and public booking settings',
@@ -27,6 +33,12 @@ export const roomBookingProperties: INodeProperties[] = [
 				value: 'getSummary',
 				description: 'Read calendar counts, connected account counts and screen assignments',
 				action: 'Get a room booking summary',
+			},
+			{
+				name: 'List Bookings',
+				value: 'listBookings',
+				description: 'Read confirmed or cancelled bookings in a time window',
+				action: 'List room bookings',
 			},
 			{
 				name: 'List Calendars',
@@ -87,6 +99,62 @@ export const roomBookingProperties: INodeProperties[] = [
 		default: '',
 		displayOptions: { show: { resource: ['roomBooking'] } },
 		description: 'Room Booking installation UUID from App List Installations',
+	},
+	{
+		displayName: 'Calendar ID',
+		name: 'bookingCalendarId',
+		type: 'string',
+		required: true,
+		default: '',
+		displayOptions: {
+			show: { resource: ['roomBooking'], operation: ['getCalendar', 'listBookings'] },
+		},
+		description: 'Typed ID from List Calendars, for example ical:12',
+	},
+	{
+		displayName: 'Booking Window',
+		name: 'bookingWindow',
+		type: 'collection',
+		default: {},
+		placeholder: 'Add Filter',
+		displayOptions: { show: { resource: ['roomBooking'], operation: ['listBookings'] } },
+		options: [
+			{
+				displayName: 'From',
+				name: 'from',
+				type: 'dateTime',
+				default: '',
+				description: 'Window start. Defaults to the current time if omitted.',
+			},
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				default: 'confirmed',
+				options: [
+					{ name: 'Cancelled', value: 'cancelled' },
+					{ name: 'Confirmed', value: 'confirmed' },
+				],
+			},
+			{
+				displayName: 'To',
+				name: 'to',
+				type: 'dateTime',
+				default: '',
+				description: 'Window end. Defaults to seven days after the start if omitted.',
+			},
+		],
+	},
+	{
+		displayName: 'Include Booking Titles',
+		name: 'includeBookingTitles',
+		type: 'boolean',
+		default: false,
+		noDataExpression: true,
+		displayOptions: {
+			show: { resource: ['roomBooking'], operation: ['getCalendar', 'listBookings'] },
+		},
+		description: 'Whether to include potentially private event titles in execution data',
 	},
 	{
 		displayName: 'Input Binary Field',

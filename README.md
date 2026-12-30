@@ -51,7 +51,7 @@ installation, search for **TRMNL** or **TRMNL Trigger** in the node picker.
 | TRMNL | Saved Playlist | List, Save From Device, Restore to Device, Delete, List Switches, Create Switch, Delete Switch |
 | TRMNL | Plugin Catalog | List Categories, Search, Get, Install |
 | TRMNL | Recipe | Search, Get, Get Markup, Install, Verify Custom Fields |
-| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, List Calendars, List Collections, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo |
+| TRMNL | Room Booking | Get Summary, Get Billing, Get Settings, Get Calendar, List Bookings, List Calendars, List Collections, List Integrations, Update Settings, Upload Logo, Upload Color Logo, Remove Logo, Remove Color Logo |
 | TRMNL | Plugin Setting | List, Get Details, Update, Update Fields, Copy, Get Files, Import Files, Download Archive, Upload Archive, Get Health & Logs, Get Merge Variables, Get Timeline, Get Data, Update Data, Read Markup, Write Markup, List Markup Versions, Get Markup Version, Restore Markup Version, Start Preview, Get Preview, Start Refresh, Get Refresh, Enable Debug Logs, Reset Health, Clear State |
 | TRMNL Trigger | Polling | GET or POST, with optional Header Auth |
 | TRMNL Trigger | Async Polling | GET or POST with Header Auth, immediate HTTP 202 |
@@ -247,6 +247,21 @@ Use the **TRMNL Account API** with `read`. Find the `room_booking` entry in
 Lists return one item per entry and no items for an empty list. The node
 omits feed URLs, booking tokens, display links, account labels, email
 fields and raw sync errors. Calendar and collection names are included.
+
+### Check a room calendar
+
+Use the installation UUID and the full **Calendar ID** from **List Calendars**.
+
+- **Get Calendar** returns the last synced calendar, its current booking
+  (null for an idle room) and upcoming bookings. Check `last_synced_at`
+  before using these results.
+- **List Bookings** returns one item per confirmed booking in the next
+  seven days by default. Select **Cancelled** for cancelled bookings.
+  Supply **From** and **To** with time zones to select another window.
+  An empty result produces no items.
+
+Both operations omit meeting titles by default. Enable **Include Booking
+Titles** only if you can store them in n8n execution data.
 
 ### Change Room Booking preferences
 
