@@ -203,6 +203,10 @@ Exclude client IDs and URLs by default. Never return client secrets.
 App lists use the Account API. Keep the catalog key separate from
 the installation UUID. Check every row before returning any items.
 Return only documented fields. An empty installation list is valid.
+Install can return an existing installation. Match its key and avoid
+claims about creation. Uninstall requires an explicit fixed confirmation
+and an installation UUID. Accept only an empty 204. Disable automatic
+retries for both changes and check List Installations after uncertainty.
 
 Platform reads use fixed public paths. Return one item per input.
 Check framework release dates and match the latest version to the list.

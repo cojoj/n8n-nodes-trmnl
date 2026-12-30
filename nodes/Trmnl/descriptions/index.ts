@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { appProperties } from './app';
 import { asyncPollingProperties } from './asyncPolling';
 import { authorProperties } from './author';
 import { deviceProperties } from './device';
@@ -79,28 +80,7 @@ export const trmnlProperties: INodeProperties[] = [
 		description:
 			'Whether to include the account name, personal names and email addresses. Protect saved executions.',
 	},
-	{
-		displayName: 'Operation',
-		name: 'operation',
-		type: 'options',
-		noDataExpression: true,
-		displayOptions: { show: { resource: ['app'] } },
-		options: [
-			{
-				name: 'List',
-				value: 'list',
-				description: 'Read the app catalog and installation status for this account',
-				action: 'List apps',
-			},
-			{
-				name: 'List Installations',
-				value: 'listInstallations',
-				description: 'Get active app installations for this account',
-				action: 'List app installations',
-			},
-		],
-		default: 'list',
-	},
+	...appProperties,
 	...asyncPollingProperties,
 	...authorProperties,
 	...deviceProperties,

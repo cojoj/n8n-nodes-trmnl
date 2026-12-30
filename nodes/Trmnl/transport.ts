@@ -195,6 +195,8 @@ function getUnprocessableEntityMessage(context: TrmnlApiRequestContext, reason: 
 }
 
 function writeGuidance(context: Pick<TrmnlApiRequestContext, 'resource' | 'operation'>): string {
+	if (context.resource === 'app')
+		return 'TRMNL may have applied the change. Check List Installations before retrying.';
 	if (context.resource === 'savedPlaylist') {
 		if (context.operation === 'restoreToDevice')
 			return 'The restore may already be queued. Wait up to two minutes and check Playlist Item List by Device.';
@@ -505,6 +507,10 @@ function getApiErrorMessage(
 			return 'TRMNL denied playlist item removal (HTTP 403). Check delete access and device permissions.';
 		if (context.resource === 'account' && context.operation === 'getProfile')
 			return 'TRMNL denied access to the profile (HTTP 403). Check profile access for this Account API key.';
+		if (context.resource === 'app' && context.write) {
+			const scope = context.operation === 'uninstall' ? 'delete' : 'apps';
+			return `TRMNL denied the app change (HTTP 403). Check ${scope} access for this Account API key.`;
+		}
 		const capability = !context.write
 			? 'read'
 			: context.resource === 'device'
@@ -555,7 +561,8 @@ function getApiErrorMessage(
 		}
 
 		if (
-			(context.resource === 'savedPlaylist' ||
+			(context.resource === 'app' ||
+				context.resource === 'savedPlaylist' ||
 				(context.resource === 'playlistItem' &&
 					[
 						'move',
