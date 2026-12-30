@@ -6,11 +6,12 @@ import {
 	alertChanges,
 	fleet,
 	fleetDevices,
+	fleetMember,
 	inheritedSettings,
 	matchesFleetChange,
 } from '../helpers/fleet';
 import { requestAccountData } from '../transport';
-import { accepted, nodeForError } from '../utils';
+import { accepted, nodeForError, requireNumericId } from '../utils';
 
 import { appTarget } from './app';
 
@@ -100,6 +101,50 @@ export async function updateFleet(
 		(status, data, body) =>
 			status === 200 && accepted(body) && matchesFleetChange(data, id, patch)
 				? { success: true, operation, id }
+				: undefined,
+	);
+}
+
+export async function changeFleetMembership(
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+	operation: 'addFleetDevice' | 'removeFleetDevice',
+): Promise<IDataObject> {
+	const node = ctx.getNode();
+	const fail = (message: string) =>
+		new NodeOperationError(nodeForError(node), message, { itemIndex });
+	if (node.retryOnFail) throw fail('Turn off Retry On Fail before changing a fleet.');
+	const add = operation === 'addFleetDevice';
+	if (!add && node.parameters.confirmFleetRemoval !== true)
+		throw fail('Enable Confirm Removal before removing a device from a fleet.');
+	const id = appTarget(ctx, itemIndex, 'appInstallationId');
+	let value: unknown;
+	try {
+		value = ctx.getNodeParameter('fleetDeviceId', itemIndex, '');
+	} catch {
+		throw fail('Could not evaluate the fleet Device ID.');
+	}
+	const deviceId = requireNumericId(ctx, itemIndex, 'Device ID', value);
+	const url = base + id + '/devices';
+	const context = { resource: 'app', operation, itemIndex, target: 'fleet device', write: true };
+	if (add)
+		return requestAccountData(
+			ctx,
+			{ method: 'POST', url, body: { device_id: deviceId }, ignoreHttpStatusErrors: true },
+			{ ...context, operationLabel: 'adding a device to a fleet' },
+			(status, data, body) => {
+				if (status !== 200 || !accepted(body)) return;
+				const result = fleetMember(data);
+				return result?.device_id === deviceId && result.role === 'mirror' ? result : undefined;
+			},
+		);
+	return requestAccountData(
+		ctx,
+		{ method: 'DELETE', url: url + '/' + deviceId, ignoreHttpStatusErrors: true },
+		{ ...context, operationLabel: 'removing a device from a fleet' },
+		(status, _data, body) =>
+			status === 204 && (body == null || body === '')
+				? { success: true, operation, id, device_id: deviceId }
 				: undefined,
 	);
 }
