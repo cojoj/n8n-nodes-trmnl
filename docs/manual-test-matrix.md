@@ -347,6 +347,9 @@ only the test installation and verify the original state afterwards.
 | MT-120 | Room Booking → List Bookings | Compare confirmed and cancelled windows with independent reads. Verify item order, empty results and title privacy. Remove the test feed. |
 | MT-121 | Room Booking → List Calendar Screens | Compare the empty result for an unassigned calendar. Check pending and rendered screens with synthetic fixtures. |
 | MT-122 | Room Booking → List Collection Screens | Compare the empty result for an unassigned collection. Check the URL option with synthetic links only. |
+| MT-123 | Room Booking → Create Calendar | Add a public test feed to the disposable installation. Match the ID, name and type independently and check for zero assigned screens. |
+| MT-124 | Room Booking → Refetch Calendar | Refresh the test feed once. Check the typed ID, sync time and error flag with an independent read. |
+| MT-125 | Room Booking → Delete Calendar | Delete only the test feed. Verify an empty calendar list and no billable resources before uninstalling. |
 
 Keep test calendars and collections off all screens. Use only a public
 holiday feed, leave personal accounts disconnected and verify that the
