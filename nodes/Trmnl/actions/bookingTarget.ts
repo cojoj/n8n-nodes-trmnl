@@ -23,11 +23,12 @@ export function bookingTarget(
 	} catch {
 		throw fail('Could not evaluate the calendar or collection ID.');
 	}
-	const base = '/api/apps/room_booking/' + installation;
+	const listUrl =
+		'/api/apps/room_booking/' + installation + (calendar ? '/calendars' : '/collections');
 	if (calendar) {
 		if (!calendarId(raw)) throw fail('Use a Calendar ID from List Calendars, for example ical:12.');
-		return { id: raw, url: base + '/calendars/' + raw };
+		return { id: raw, listUrl, url: listUrl + '/' + raw };
 	}
 	const id = String(requireNumericId(ctx, itemIndex, 'Collection ID', raw));
-	return { id, url: base + '/collections/' + id };
+	return { id, listUrl, url: listUrl + '/' + id };
 }

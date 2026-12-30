@@ -9,7 +9,7 @@ import { changeBookingLogo } from './actions/bookingLogo';
 import { readBookingEvents } from './actions/bookingEvents';
 import { changeBookingCalendar } from './actions/bookingCalendar';
 import { changeBookingCollection } from './actions/bookingCollection';
-import { listBookingScreens } from './actions/bookingScreens';
+import { listBookingScreens, removeBookingScreen } from './actions/bookingScreens';
 import { sendAsyncCallback, type AsyncCallback } from './actions/asyncPolling';
 import { readAuthor } from './actions/author';
 import { getDevice, listDevices, updateDeviceSleepMode } from './actions/device';
@@ -143,6 +143,11 @@ async function routeJsonOperation(
 		(operation === 'listCalendarScreens' || operation === 'listCollectionScreens')
 	)
 		return listBookingScreens(this, itemIndex, operation);
+	if (
+		resource === 'roomBooking' &&
+		(operation === 'removeCalendarScreen' || operation === 'removeCollectionScreen')
+	)
+		return [await removeBookingScreen(this, itemIndex, operation)];
 	if (resource === 'roomBooking' && operation === 'updateSettings')
 		return [await updateBookingSettings(this, itemIndex)];
 	if (

@@ -63,6 +63,12 @@ function profileGuidance(phase: NonNullable<TrmnlApiRequestContext['profilePhase
 // A verification failure can follow a successful write. Use the same guidance
 // for missing or malformed responses as for HTTP errors without a known cause.
 export function changeGuidance(context: Context, status?: number) {
+	if (context.screenPhase) {
+		if (context.screenPhase === 'before') return 'No screen removal was sent for this item.';
+		if (rejected(context.screenPhase, status))
+			return 'TRMNL rejected the removal. Leave Retry On Fail off.';
+		return 'The screen may already be detached. Check the assignment in Room Booking before repeating the request. Leave Retry On Fail off.';
+	}
 	if (context.mashupPhase) {
 		if (context.mashupPhase === 'before') return 'No mashup change was sent.';
 		if (context.operation === 'create')
@@ -85,6 +91,11 @@ export function changeGuidance(context: Context, status?: number) {
 
 function advice(context: Context, status: number | undefined, retryAfter: string | undefined) {
 	const denied = status === 401 || status === 403;
+	if (context.screenPhase) {
+		if (retryAfter) return describeRetryAfter(retryAfter, 'Check the assignment');
+		if (denied) return ' Check read and apps access for this account.';
+		return '';
+	}
 	if (context.mashupPhase) {
 		if (retryAfter) return describeRetryAfter(retryAfter, 'Check the mashup');
 		if (denied) return ' Check read and content access for this account and target.';
